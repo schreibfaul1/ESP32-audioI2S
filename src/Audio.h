@@ -340,7 +340,7 @@ class Audio {
         bool         SPECTRUM = false;                 // true: spectrum analyzer is enabled
         bool         VOLUME_CONTROL = true;            // true: volume and balance control is enabled
         bool         ANTI_AUTOMUTE = false;            // deactivate DAC Zero-Data-Detect-Mechanism, e.g. PCM510xA (after 1025 LRCKs with zero I2S)
-        float        VOL_FADING_SPEED = 50.0;          // mute, volume fading 1.0f (fast) ... 100.0f (slow)
+        uint8_t      VOL_FADING_SPEED = 10;            // mute, volume fading 1 (fast) ... 100 (slow)
         uint32_t     BUFFER_TRESHOLD_HLS = UINT16_MAX; // Level at which the HLS-TS stream starts and is reloaded
         bool         BT_SOURCE = false;                // activate Bluetooth source (only ESP32_S31)
         ps_ptr<char> BT_DEV_NANE = "";                 // set the name of your BT speaker;
@@ -482,10 +482,10 @@ class Audio {
     bool       m_f_connectionClose = false;       // set in parseHeaderLine
     bool       m_f_i2s_channel_enabled = false;   // true if enabled
     bool       m_f_alternative_user_agent = false;
-    bool       m_f_mute = false;
     uint32_t   m_audioCurrentTime = 0;  // seconds
     uint32_t   m_audioDataStart = 0;    // in bytes
-    uint16_t   m_fading_counter = 0;    // fade VU and Spectrum
+    uint32_t   m_gain_ramp_timer = 0;   //
+
     OutputSR_t m_output_sr = SR_ORIGIN; // output samplerate
     size_t     m_audioDataSize = 0;     //
     size_t     m_ibuffSize = 0;         // log buffer size for audio_info()
@@ -524,10 +524,6 @@ class Audio {
     audiolib::sdet_t       m_sdet;
     audiolib::fnsy_t       m_fnsy;
     audiolib::audioItems_t m_audio_items;
-    // last inputs calculateVolumeLimits() ran against, so gain_ramp() can skip a repeat
-    bool                  m_limiterComputed = false;
-    float                 m_lastLimiterVolume = 0.0f;
-    float                 m_lastLimiterBalance = 0.0f;
     audiolib::vu_items_t  m_vu_items;
     audiolib::fft_items_t m_fft_items;
     audiolib::i2s_items_t m_i2s_items;

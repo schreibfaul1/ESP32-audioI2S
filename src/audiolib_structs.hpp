@@ -354,6 +354,9 @@ struct audioItems_t {
     float   state_biquad[3][4] = {0};
     uint8_t volume = 0;
     uint8_t volume_steps = 21;
+    float   gainTarget = -1.0f;
+    uint8_t gainCounter = 0;
+    float   gainStep = 0.0f;
     float   cur_volume = 0.0f;
     float   limiter[2] = {0};
     float   balance = 0.0f; // -16.0 dB left ... 0 ... -16 db right
