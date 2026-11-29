@@ -437,6 +437,7 @@ class Audio {
     uint32_t m_samples_since_start = 0;   //
 
     int32_t  m_resumeFilePos = -1;       // the return value from stopSong(), (-1) is idle
+    uint32_t m_rangeEndPos = 0;          // end of the last HTTP range response
     int32_t  m_fileStartTime = -1;       // may be set in connecttoFS()
     uint16_t m_m3u8_targetDuration = 10; //
     uint32_t m_stsz_numEntries = 0;      // num of entries inside stsz atom (uint32_t)

@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1i                                                                                                                         ";
-/*  Updated on: Nov 27, 2026
+    Version 4.0.1j                                                                                                                         ";
+/*  Updated on: Nov 29, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -18,13 +18,13 @@ char audioI2SVers[] = "\
 #include "Audio.h"
 #include "aac_decoder/aac_decoder.h"
 #include "flac_decoder/flac_decoder.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "mp3_decoder/mp3_decoder.h"
 #include "opus_decoder/opus_decoder.h"
 #include "vorbis_decoder/vorbis_decoder.h"
 #include "wav_decoder/wav_decoder.h"
 #include <libb64/cencode.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
 
 // constants
 constexpr size_t m_frameSizeWav = 4096;
@@ -481,7 +481,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
     rqh.append("Connection: keep-alive\r\n\r\n");
 
     if (m_f_ssl) {
-         m_client = &clientsecure;
+        m_client = &clientsecure;
         if (port == 80) port = 443;
     } else {
         m_client = &client;
@@ -4253,6 +4253,7 @@ void Audio::processWebFile() {
         m_pwf.newFilePos = 0;
         m_pwf.ctime = millis();
         m_audioFilePosition = 0;
+        m_rangeEndPos = 0;
         m_audioDataSize = 0;
         m_audioDataStart = 0;
         m_f_allDataReceived = false;
@@ -4289,7 +4290,10 @@ void Audio::processWebFile() {
                 stopSong();
                 return;
             }
-            if (InBuff.bufferFilled() > m_pwf.maxFrameSize || (InBuff.bufferFilled() == m_audioFileSize) || m_f_allDataReceived) { // at least one complete frame or the file is smaller
+            bool m4aContainer = m_controlCounter == M4A_MOOV || m_controlCounter == M4A_UDTA || m_controlCounter == M4A_META || m_controlCounter == M4A_TRAK || m_controlCounter == M4A_MDIA ||
+                                m_controlCounter == M4A_MINF || m_controlCounter == M4A_STBL;
+            bool rangeComplete = m_rangeEndPos && m_audioFilePosition >= m_rangeEndPos && (InBuff.bufferFilled() > 0 || (m_codec == CODEC_M4A && m4aContainer));
+            if (InBuff.bufferFilled() > m_pwf.maxFrameSize || (InBuff.bufferFilled() == m_audioFileSize) || m_f_allDataReceived || rangeComplete) {
                 InBuff.bytesWasRead(readAudioHeader(InBuff.readSpace()));
             }
             if (m_controlCounter == 100) {
@@ -6103,6 +6107,7 @@ int32_t Audio::audioFileSeek(uint32_t position, size_t len) {
                 return 0;
             }
             m_audioFilePosition = position;
+            m_rangeEndPos = position + m_audioFileSize; // content-length of this range
             return position;
         }
     }
