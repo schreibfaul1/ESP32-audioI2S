@@ -2995,14 +2995,13 @@ size_t Audio::process_m3u8_ID3_Header(uint8_t* packet) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t Audio::stopSong() {
     m_f_lockInBuffer = true; // wait for the decoding to finish, prevent new decoding
-    uint8_t  maxWait = 0;
+
     uint32_t currTime = getAudioCurrentTime();
     bool     ownMutex = (xTaskGetCurrentTaskHandle() == m_audioTaskHandle); // called from audioTask? yes --> ignore the semaphore
 
     if (ownMutex || xSemaphoreTake(mutex_audioTaskIsDecoding, pdMS_TO_TICKS(1000)) == pdTRUE) {
 
         if (m_f_running) {
-            m_audio_items.mute = true;
             m_f_running = false;
 
             if (m_client->connected()) {
@@ -3210,7 +3209,6 @@ void Audio::playChunk() {
     if (m_f_firstChunkCall) {
         m_f_firstChunkCall = false;
         m_dmaFreeDesc = 0;
-        m_audio_items.mute = m_f_mute;
     }
 
     // --------------------------------- prepare Bluetooth -----------------------------------------
@@ -5988,12 +5986,12 @@ uint8_t Audio::getVolumeSteps() {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::setMute(bool mute) {
-    m_f_mute = mute;
     m_audio_items.mute = mute;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::getMute() {
-    return m_f_mute;
+    if(m_audio_items.mute && m_audio_items.cur_volume == 0.0f) return true;
+    return false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t Audio::audioFileRead() {
@@ -6468,37 +6466,36 @@ int32_t Audio::getI2sPort() {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::gain_ramp() {
-    settings.VOL_FADING_SPEED = std::clamp(settings.VOL_FADING_SPEED, 1.0f, 100.0f); // avoid div0
-    // determine goal
+    static uint32_t t = millis();
+    if (t + 50 > millis()) { return; }
+    t = millis();
+
+    settings.VOL_FADING_SPEED = std::clamp(settings.VOL_FADING_SPEED, (uint8_t)1, (uint8_t)100);
+
+    // Set a goal
     float target = m_audio_items.mute ? 0.0f : (float)m_audio_items.volume;
 
-    // maximum change per tick
-    float step = (float)m_audio_items.volume_steps / settings.VOL_FADING_SPEED;
+    // Start a new ramp if you want to reach a new target that differs from the previous one.
+    if (target != m_audio_items.gainTarget) {
 
-    float diff = target - m_audio_items.cur_volume;
+        m_audio_items.gainTarget = target;
 
-    if (fabsf(diff) <= step) {
-        // Goal achieved (no oscillation!)
-        m_audio_items.cur_volume = target;
-    } else {
-        // Ramp
-        m_audio_items.cur_volume += (diff > 0.0f ? step : -step);
+        float diff = target - m_audio_items.cur_volume;
+
+        m_audio_items.gainCounter = settings.VOL_FADING_SPEED;
+        m_audio_items.gainStep = diff / (float)m_audio_items.gainCounter;
     }
 
-    // Security-Clamp
-    if (m_audio_items.cur_volume < 0.0f)
-        m_audio_items.cur_volume = 0.0f;
-    else if (m_audio_items.cur_volume > m_audio_items.volume_steps)
-        m_audio_items.cur_volume = m_audio_items.volume_steps;
+    // Execute the ramp
+    if (m_audio_items.gainCounter > 0) {
+        m_audio_items.cur_volume += m_audio_items.gainStep;
 
-    // calculateVolumeLimits() is expensive (powf()); skip when nothing changed since last tick
-    if (!m_limiterComputed || m_audio_items.cur_volume != m_lastLimiterVolume || m_audio_items.balance != m_lastLimiterBalance) {
+        if (--m_audio_items.gainCounter == 0) { m_audio_items.cur_volume = m_audio_items.gainTarget; }
+        AUDIO_LOG_WARN("currVol {}", m_audio_items.cur_volume);
         calculateVolumeLimits();
-        m_lastLimiterVolume = m_audio_items.cur_volume;
-        m_lastLimiterBalance = m_audio_items.balance;
-        m_limiterComputed = true;
     }
 }
+
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::calculateVolumeLimits() { // is calculated when the volume or balance changes
 
@@ -7909,6 +7906,7 @@ void Audio::startAudioTask() {
     }
     AUDIO_LOG_INFO("start audio task.");
     m_f_audioTaskIsRunning = true;
+    m_gain_ramp_timer = millis();
 
     m_audioTaskHandle = xTaskCreateStaticPinnedToCore(&Audio::audioTaskWrapper, /* Function to implement the task */
                                                       "PeriodicTask",           /* Name of the task */
@@ -7955,8 +7953,11 @@ void Audio::performAudioTask() {
         xSemaphoreTake(mutex_audioTask, 0.3 * configTICK_RATE_HZ);
         playAudioData();
         xSemaphoreGive(mutex_audioTask);
-        gain_ramp();
-        // fade_out_levels(false);
+        if (m_gain_ramp_timer + 1000 < millis()) m_gain_ramp_timer = millis(); // if millis() overflow
+        if (m_gain_ramp_timer + 50 > millis()) {
+            gain_ramp();
+            m_gain_ramp_timer = millis();
+        }
         return;
     } else {
         gain_ramp();
