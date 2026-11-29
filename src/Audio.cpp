@@ -6491,7 +6491,7 @@ void Audio::gain_ramp() {
         m_audio_items.cur_volume += m_audio_items.gainStep;
 
         if (--m_audio_items.gainCounter == 0) { m_audio_items.cur_volume = m_audio_items.gainTarget; }
-        AUDIO_LOG_WARN("currVol {}", m_audio_items.cur_volume);
+        AUDIO_LOG_DEBUG("currVol {}", m_audio_items.cur_volume);
         calculateVolumeLimits();
     }
 }
