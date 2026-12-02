@@ -5,7 +5,7 @@
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
     Version 4.0.1j                                                                                                                         ";
-/*  Updated on: Nov 29, 2026
+/*  Updated on: Dec 02, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -469,7 +469,6 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
     rqh.append("Icy-MetaData:1\r\n");
     rqh.append("Pragma: no-cache\r\n");
     rqh.append("Cache-Control: no-cache\r\n");
-    rqh.append("Range: bytes=0-\r\n");
     rqh.append("Accept: */*\r\n");
     rqh.appendf("User-Agent: {}\r\n", user_agent);
     if (authLen > 0) {
