@@ -1,8 +1,8 @@
 # ESP32-audioI2S
 
-:warning: **This library only works on multi-core chips like ESP32-S3, ESP32-S31 or ESP32-P4. <br>
-Due to its lack of performance, the ESP32 has limited applicability for audio. <br> <ins>PSRAM is required!</ins><br>
-It does not work on the ESP32-S2, ESP32-C3 etc** :warning:
+ **This library works on multi-core chips like ESP32-S3, ESP32-S31 or ESP32-P4. <br>
+<br> <ins>PSRAM is required!</ins><br>
+:warning: It does not work on the ESP32-S2, ESP32-C3 etc** :warning:
 
 Supported codecs: wav, mp3, aac, flac, opus, vorbis <br>
 Sampling rate: 16–48 kHz <br>
@@ -51,6 +51,45 @@ void loop(){
 }
 
 ````
+
+````c++
+// Bluetooth example (only for ESP32-S31)
+
+#include "Audio.h"
+#include "WiFiMulti.h"
+
+// Digital I/O used
+#define I2S_DOUT_PIN   44
+#define I2S_BCLK_PIN   45
+#define I2S_LRC_PIN    46
+
+Audio audio;
+WiFiMulti wifiMulti;
+
+// callbacks
+void my_audio_info(Audio::msg_t m) {
+    printf("%s: %s\n", m.s, m.msg);
+}
+
+void setup() {
+    Audio::audio_info_callback = my_audio_info;
+    wifiMulti.addAP(WIFI_SSID, WIFI_PASS);
+    wifiMulti.run(); // if there are multiple access points, use the strongest one
+    while (WiFi.status() != WL_CONNECTED) delay(1500);
+    audio.setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN); // Enable I2S even if no DAC is connected
+    audio.setVolume(21); // default 0...21
+    audio.connecttohost("http://stream.antennethueringen.de/live/aac-64/stream.antennethueringen.de/");
+    audio.settings.BT_DEV_NANE = " Pebble V3";   // name of the BT loudspeaker
+    audio.settings.BT_SOURCE = true;             // enable BT
+}
+
+void loop(){
+    audio.loop();
+    vTaskDelay(1);
+}
+````
+
+
 You can find more examples here: https://github.com/schreibfaul1/ESP32-audioI2S/tree/master/examples
 
 ````c++
