@@ -11,6 +11,7 @@
 #include "buffers.hpp"
 #include "peripherial/bluetooth.h"
 
+#include "esp_idf_version.h"
 #include "esp_dsp.h"
 #include <FS.h>
 #include <driver/i2s_std.h>

@@ -4,12 +4,12 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1j                                                                                                                         ";
+    Version 4.0.1k                                                                                                                         ";
 /*  Updated on: Dec 02, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
-    Arduino Vers. V3 is mandatory
+    IDF Vers. >= V5 is mandoaory
     PSRAM is mandatory
     external DAC is mandatory
 
@@ -5799,8 +5799,8 @@ bool Audio::setPinout(uint8_t BCLK, uint8_t LRC, uint8_t DOUT, int8_t MCLK) {
     gpio_cfg.mclk = (gpio_num_t)MCLK;
     gpio_cfg.ws = (gpio_num_t)LRC;
 
-#if (ESP_ARDUINO_VERSION_MAJOR < 3)
-    AUDIO_LOG_ERROR("Arduino Version must be 3.0.0 or higher!");
+#if (ESP_IDF_VERSION_MAJOR < 5)
+    AUDIO_LOG_ERROR("IDF Version must be 5.0.0 or higher!");
     result = false;
     goto exit;
 #endif
@@ -5989,7 +5989,7 @@ void Audio::setMute(bool mute) {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::getMute() {
-    if(m_audio_items.mute && m_audio_items.cur_volume == 0.0f) return true;
+    if (m_audio_items.mute && m_audio_items.cur_volume == 0.0f) return true;
     return false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -7108,10 +7108,14 @@ bool Audio::readMetadata(uint32_t maxBytes, uint16_t* readedBytes, bool first) {
     if (!maxBytes) return false; // guard
     if (!m_rmet.metaDataSize) {
         int b = audioFileRead(); // First byte of metadata?
+
         if (b < 0) {
             AUDIO_LOG_WARN("client->read() failed ({})", b);
             return false;
         }
+
+        AUDIO_LOG_DEBUG("ICY length byte: 0x{:02X}, value={}, metacount={}, chunkSize={}", b, b, m_metacount, m_pwst.chunkSize);
+
         m_rmet.metaDataSize = b * 16; // New count for metadata including length byte, max 4096
         m_rmet.pos_ml = 0;
         m_metadataBuff[m_rmet.pos_ml] = 0; // Prepare for new line
@@ -7142,7 +7146,6 @@ bool Audio::readMetadata(uint32_t maxBytes, uint16_t* readedBytes, bool first) {
             }
             showstreamtitle(m_metadataBuff.get()); // Show artist and title if present in metadata
         }
-        m_metacount = m_metaint;
         m_rmet.metaDataSize = 0;
         m_rmet.pos_ml = 0;
         m_metadataBuff[m_rmet.pos_ml] = 0; // Prepare for new line
@@ -7885,10 +7888,10 @@ ps_ptr<char> Audio::urlencode(const char* str, bool spacesOnly) {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 // separate task for decoding and outputting the data. 'playAudioData()' is started periodically and fetches the data from the InBuffer. This ensures
-// that the I2S-DMA is always sufficiently filled, even if the Arduino 'loop' is stuck.
+// that the I2S-DMA is always sufficiently filled, even if the 'loop' is stuck.
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-void Audio::setAudioTaskCore(uint8_t coreID) { // Recommendation:If the ARDUINO RUNNING CORE is 1, the audio task should be core 0 or vice versa
+void Audio::setAudioTaskCore(uint8_t coreID) {
     if (coreID > 1) return;
     stopAudioTask();
     xSemaphoreTake(mutex_audioTask, 0.3 * configTICK_RATE_HZ);
