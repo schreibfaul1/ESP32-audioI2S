@@ -2,14 +2,14 @@
  * bluetooth.cpp
  *
  *  Created on: 30.10.2026
- *  Updated on: 16.11.2026
+ *  Updated on: 03.12.2026
  */
     #include "bluetooth.h"
     #include "../Audio.h"
     #include "esp_idf_version.h" // get IDF e.g. ESP_IDF_VERSION_MAJOR
     #include "sdkconfig.h"       // get TARGET, e.g. CONFIG_IDF_TARGET_ESP32S31
 
-#if (defined(CONFIG_IDF_TARGET_ESP32S31) && ESP_IDF_VERSION_MAJOR >= 6)
+#if (defined(CONFIG_IDF_TARGET_ESP32S31) && (ESP_IDF_VERSION_MAJOR >= 6) && defined(AUDIO_BT_EN))
 
     #include "nvs.h"
     #include "nvs_flash.h"
