@@ -16,6 +16,7 @@
 #include "esp_dsp.h"
 #include <FS.h>
 #include <driver/i2s_std.h>
+#include "esp_timer.h"
 #include <esp32-hal-log.h>
 
 
@@ -554,6 +555,10 @@ class Audio {
     inline bool isStream() {
         if (m_streamType == ST_WEBSTREAM || m_playlistFormat == FORMAT_M3U8) return true;
         return false;
+    }
+
+    inline uint32_t ARDUINO_ISR_ATTR millis() {
+        return (uint32_t)(esp_timer_get_time() / 1000ULL);
     }
 
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
