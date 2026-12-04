@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1k                                                                                                                         ";
-/*  Updated on: Dec 02, 2026
+    Version 4.0.1l                                                                                                                         ";
+/*  Updated on: Dec 04, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -1325,7 +1325,7 @@ int Audio::read_WAV_Header(uint8_t* data, size_t len) {
     if (m_controlCounter == 7) {
         if ((*(data + 0) == 'd') && (*(data + 1) == 'a') && (*(data + 2) == 't') && (*(data + 3) == 'a')) {
             m_controlCounter++;
-            //    vTaskDelay(30);
+            //    vTaskDelay(30 / portTICK_PERIOD_MS);
             m_rwh.headerSize += 4;
             return 4;
         } else {
@@ -1440,10 +1440,10 @@ int Audio::read_FLAC_Header(uint8_t* data, size_t len) {
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     if (m_controlCounter == FLAC_SINFO) { /* Stream info block */
         size_t l = bigEndian(data, 3);
-        vTaskDelay(2);
+        vTaskDelay(2 / portTICK_PERIOD_MS);
         m_rflh.maxBlockSize = bigEndian(data + 5, 2);
         info(*this, Audio::evt_info, "FLAC maxBlockSize: {}", m_rflh.maxBlockSize);
-        vTaskDelay(2);
+        vTaskDelay(2 / portTICK_PERIOD_MS);
         m_rflh.maxFrameSize = bigEndian(data + 10, 3);
         if (m_rflh.maxFrameSize) {
             info(*this, Audio::evt_info, "FLAC maxFrameSize: {}", m_rflh.maxFrameSize);
@@ -1455,14 +1455,14 @@ int Audio::read_FLAC_Header(uint8_t* data, size_t len) {
             stopSong();
             return -1;
         }
-        vTaskDelay(2);
+        vTaskDelay(2 / portTICK_PERIOD_MS);
         uint32_t nextval = bigEndian(data + 13, 3);
         m_rflh.sampleRate = nextval >> 4;
         info(*this, Audio::evt_info, "FLAC sampleRate (Hz): {}", m_rflh.sampleRate);
-        vTaskDelay(2);
+        vTaskDelay(2 / portTICK_PERIOD_MS);
         m_rflh.numChannels = ((nextval & 0x06) >> 1) + 1;
         info(*this, Audio::evt_info, "FLAC numChannels: {}", m_rflh.numChannels);
-        vTaskDelay(2);
+        vTaskDelay(2 / portTICK_PERIOD_MS);
         uint8_t bps = (nextval & 0x01) << 4;
         bps += (*(data + 16) >> 4) + 1;
         m_rflh.bitsPerSample = bps;
@@ -3415,7 +3415,7 @@ bool Audio::readPlayListData() {
 
     t = millis();
     while (!m_client->available()) {
-        vTaskDelay(2);
+        vTaskDelay(2 / portTICK_PERIOD_MS);
         if (detectTimeout(t, "!m_client->available")) goto exit;
     }
 
@@ -4156,7 +4156,7 @@ void Audio::processWebStream() {
         if (m_pwst.chunkSize == 0) {
             int chunkLen = getChunkSize(&m_pwst.readedBytes);
             if (chunkLen == -1) { // need more data
-                vTaskDelay(10);
+                vTaskDelay(10 / portTICK_PERIOD_MS);
                 return;
             }
             if (chunkLen == -100) { // error
@@ -4381,7 +4381,7 @@ nextRound:
         if (m_f_chunked && m_pwsst.chunkSize == m_pwsst.byteCounter) {
             int chunkLen = getChunkSize(&readedBytes);
             if (chunkLen == -1) { // need more data
-                vTaskDelay(10);
+                vTaskDelay(10 / portTICK_PERIOD_MS);
                 return;
             }
             if (chunkLen == -100) { // error
@@ -4448,7 +4448,7 @@ nextRound:
                             break;
                         }
                         t++;
-                        vTaskDelay(10); // wait until the buffer is free
+                        vTaskDelay(10 / portTICK_PERIOD_MS); // wait until the buffer is free
                         if (t == 10) {
                             AUDIO_LOG_ERROR("InBuff is full");
                             break;
@@ -4537,7 +4537,7 @@ void Audio::processWebStreamHLS() {
         if (m_f_chunked && !m_pwsHLS.chunkSize) {
             m_pwsHLS.chunkSize = getChunkSize(&readedBytes);
             if (m_pwsHLS.chunkSize == -1) { // need more data
-                vTaskDelay(10);
+                vTaskDelay(10 / portTICK_PERIOD_MS);
                 return;
             }
             if (m_pwsHLS.chunkSize == -100) { // error
@@ -4579,7 +4579,7 @@ void Audio::processWebStreamHLS() {
                         break;
                     }
                     t++;
-                    vTaskDelay(10); // wait until the buffer is free
+                    vTaskDelay(10 / portTICK_PERIOD_MS); // wait until the buffer is free
                     if (t == 10) {
                         AUDIO_LOG_ERROR("InBuff is full");
                         break;
@@ -4630,7 +4630,7 @@ void Audio::processWebStreamHLS() {
 void Audio::playAudioData() {
 
     if (m_f_eof || m_f_lockInBuffer || !m_f_stream) {
-        vTaskDelay(1);
+        vTaskDelay(1 / portTICK_PERIOD_MS);
         return;
     } // guard, stream not ready or eof reached or InBuff is locked or not running
     if (SamplesBuff.bufferFilled()) { playChunk(); } // guard, play samples first
@@ -5366,7 +5366,7 @@ int Audio::findNextSync(uint8_t* data, size_t len) {
     m_fnsy.nextSync = 0;
     if (InBuff.bufferFilled() == 0) {
         AUDIO_LOG_WARN("no more data available");
-        vTaskDelay(1000);
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
         return -1;
     }
     if (m_codec == CODEC_WAV) {
@@ -6016,7 +6016,7 @@ int32_t Audio::audioFileRead(uint16_t timeout_ms) {
             AUDIO_LOG_ERROR("timeout");
             return -1;
         }
-        vTaskDelay(10);
+        vTaskDelay(10 / portTICK_PERIOD_MS);
     }
     return res;
 }
@@ -6055,7 +6055,7 @@ int32_t Audio::audioFileRead(uint8_t* buff, size_t len, uint16_t timeout_ms) {
     uint8_t  cnt = 0;
     while (bytes_has_read < len) {
         int32_t res = audioFileRead(buff + bytes_has_read, len - bytes_has_read);
-        if (res <= 0) { vTaskDelay(10); }
+        if (res <= 0) { vTaskDelay(10 / portTICK_PERIOD_MS); }
         if (res > 0) { bytes_has_read += res; }
         if (timeout < millis()) {
             AUDIO_LOG_ERROR("timeout, len: {} != bytes_has_read: {}", len, bytes_has_read);
@@ -7468,7 +7468,7 @@ uint32_t Audio::m4a_correctResumeFilePos() {
         while (true) {
             r = audioFileRead();
             if (r >= 0) break;
-            vTaskDelay(10);
+            vTaskDelay(10 / portTICK_PERIOD_MS);
             cnt++;
             if (cnt > 300) {
                 AUDIO_LOG_ERROR("timeout");
@@ -7500,7 +7500,7 @@ uint32_t Audio::m4a_correctResumeFilePos() {
 int32_t Audio::ogg_correctResumeFilePos() {
     // The starting point is the next OggS magic word
     if (InBuff.bufferFilled() < UINT16_MAX) return -1;
-    vTaskDelay(1);
+    vTaskDelay(1 / portTICK_PERIOD_MS);
     // // AUDIO_LOG_INFO("in_resumeFilePos {}", resumeFilePos);
 
     auto find_sync_word = [&](uint8_t* pos, uint32_t av) -> int {
@@ -7969,7 +7969,7 @@ void Audio::performAudioTask() {
             if (settings.VU_LEVEL) calculateVUlevel(dummy, 0);  // fade out
             if (settings.SPECTRUM) calculateSpectrum(dummy, 0); // fade out
         }
-        vTaskDelay(50);
+        vTaskDelay(50 / portTICK_PERIOD_MS);
         return;
     }
 }

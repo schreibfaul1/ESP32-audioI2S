@@ -334,7 +334,7 @@ bool BT_Source::init(ps_ptr<char> devName) {
     xEventGroupClearBits(m_btEvents, 0x00FFFFFF);
 
     info(Audio::evt_bt, "starting Bluetooth, device name: {}", devName);
-    vTaskDelay(10);
+    vTaskDelay(10 / portTICK_PERIOD_MS);
     // Initialize sample buffer
     bt_samplesBuffer.setBufsize(m_bt_buffSize);
 

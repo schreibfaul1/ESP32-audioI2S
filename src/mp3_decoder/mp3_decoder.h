@@ -2,6 +2,7 @@
 #pragma once
 #include "../Audio.h"
 #include "structs.h"
+#include "esp_timer.h"
 
 class MP3Decoder : public Decoder {
 
@@ -110,6 +111,10 @@ class MP3Decoder : public Decoder {
     uint64_t MADD64(uint64_t sum64, int32_t x, int32_t y); /* returns 64-bit value in [edx:eax] */
     uint64_t xSAR64(uint64_t x, int32_t n);
     int32_t  FASTABS(int32_t x); // xtensa has a fast abs instruction //fb
+
+    inline uint32_t ARDUINO_ISR_ATTR millis() {
+        return (uint32_t)(esp_timer_get_time() / 1000ULL);
+    }
 
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 // Macro for comfortable calls
