@@ -411,7 +411,7 @@ class TCP_ClientSecure : public Network_Client {
                     printf("[%s:%i]" ANSI_ESC_RED " send timeout after %u from %u bytes" ANSI_ESC_RESET "\n", __FILE__, __LINE__, static_cast<unsigned>(sent), static_cast<unsigned>(total));
                     return -1;
                 }
-                vTaskDelay(SEND_RETRY_DELAY);
+                vTaskDelay(SEND_RETRY_DELAY / portTICK_PERIOD_MS);
                 continue;
             }
 
