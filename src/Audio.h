@@ -6,10 +6,11 @@
 #pragma once
 
 #include "psram_unique_ptr.hpp"
-#include "tcp_client.hpp"
-#include "audiolib_structs.hpp"
-#include "buffers.hpp"
-#include "peripherial/bluetooth.h"
+#include "common/tcp_client.hpp"
+#include "common/audiolib_structs.hpp"
+#include "common/buffers.hpp"
+#include "common/bluetooth.h"
+
 
 #include "sdkconfig.h"
 #include "esp_idf_version.h"
@@ -260,7 +261,6 @@ class Audio {
     int                    specialIndexOf(uint8_t* base, const char* str, int baselen, bool exact = false);
     int32_t                min3(int32_t a, int32_t b, int32_t c);
     uint64_t               bigEndian(uint8_t* base, uint8_t numBytes, uint8_t shiftLeft = 8);
-    bool                   b64encode(const char* source, uint16_t sourceLength, char* dest);
     ps_ptr<char>           urlencode(const char* str, bool spacesOnly);
     audiolib::BiquadCoeffs makeButterworthLPF_Q31(float fs);
 

@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1l                                                                                                                         ";
-/*  Updated on: Dec 04, 2026
+    Version 4.0.1m                                                                                                                         ";
+/*  Updated on: Dec 05, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -24,7 +24,7 @@ char audioI2SVers[] = "\
 #include "opus_decoder/opus_decoder.h"
 #include "vorbis_decoder/vorbis_decoder.h"
 #include "wav_decoder/wav_decoder.h"
-#include <libb64/cencode.h>
+#include "common/base64.hpp"
 
 // constants
 constexpr size_t m_frameSizeWav = 4096;
@@ -7812,22 +7812,6 @@ uint64_t Audio::bigEndian(uint8_t* base, uint8_t numBytes, uint8_t shiftLeft) {
         return 0;
     }
     return result;
-}
-// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-bool Audio::b64encode(const char* source, uint16_t sourceLength, char* dest) {
-    size_t size = base64_encode_expected_len(sourceLength) + 1;
-    char*  buffer = (char*)malloc(size);
-    if (buffer) {
-        base64_encodestate _state;
-        base64_init_encodestate(&_state);
-        int len = base64_encode_block(&source[0], sourceLength, &buffer[0], &_state);
-        base64_encode_blockend((buffer + len), &_state);
-        memcpy(dest, buffer, strlen(buffer));
-        dest[strlen(buffer)] = '\0';
-        free(buffer);
-        return true;
-    }
-    return false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 ps_ptr<char> Audio::urlencode(const char* str, bool spacesOnly) {

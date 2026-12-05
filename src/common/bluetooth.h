@@ -2,7 +2,7 @@
  * bluetooth.h
  */
 
-#include "../buffers.hpp"
+#include "buffers.hpp"
 #include "../psram_unique_ptr.hpp"
 #include "esp_idf_version.h" // get IDF e.g. ESP_IDF_VERSION_MAJOR
 #include "sdkconfig.h"       // get TARGET, e.g. CONFIG_IDF_TARGET_ESP32S31
