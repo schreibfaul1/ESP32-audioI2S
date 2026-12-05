@@ -112,7 +112,7 @@ class MP3Decoder : public Decoder {
     uint64_t xSAR64(uint64_t x, int32_t n);
     int32_t  FASTABS(int32_t x); // xtensa has a fast abs instruction //fb
 
-    inline uint32_t ARDUINO_ISR_ATTR millis() {
+    inline uint32_t IRAM_ATTR millis() {
         return (uint32_t)(esp_timer_get_time() / 1000ULL);
     }
 

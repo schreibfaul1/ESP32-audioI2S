@@ -11,6 +11,13 @@
 #include "common/buffers.hpp"
 #include "common/bluetooth.h"
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
+#include <functional>
+#include <atomic>
+#include <cmath>
+#include <stddef.h>
 
 #include "sdkconfig.h"
 #include "esp_idf_version.h"
@@ -18,8 +25,6 @@
 #include <FS.h>
 #include <driver/i2s_std.h>
 #include "esp_timer.h"
-#include <esp32-hal-log.h>
-
 
 
 #ifndef I2S_GPIO_UNUSED
@@ -246,7 +251,7 @@ class Audio {
     int32_t                getChunkSize(uint16_t* readedBytes, bool first = false);
     bool                   readID3V1Tag();
     int32_t                newInBuffStart(int32_t resumeFilePos);
-    boolean                streamDetection(uint32_t bytesAvail);
+    bool                   streamDetection(uint32_t bytesAvail);
     uint32_t               m4a_correctResumeFilePos();
     int32_t                ogg_correctResumeFilePos();
     int32_t                flac_correctResumeFilePos();
@@ -471,7 +476,6 @@ class Audio {
     bool       m_f_continue = false;              // next m3u8 chunk is available
     bool       m_f_ts = true;                     // transport stream
     bool       m_f_m4aID3dataAreRead = false;     // has the m4a-ID3data already been read?
-    bool       m_f_psramFound = false;            // set in constructor, result of psramInit()
     bool       m_f_timeout = false;               //
     bool       m_f_audioTaskIsRunning = false;    //
     bool       m_f_allDataReceived = false;       //
@@ -557,7 +561,7 @@ class Audio {
         return false;
     }
 
-    inline uint32_t ARDUINO_ISR_ATTR millis() {
+    inline uint32_t IRAM_ATTR millis() {
         return (uint32_t)(esp_timer_get_time() / 1000ULL);
     }
 
@@ -593,7 +597,7 @@ class Audio {
         std::lock_guard<std::mutex> lock(instance.mutex_info);
         if (!audio_info_callback) return false;
         if (instance.m_info_queue.queue.size() >= 1000) {
-            log_e("infoqueue is full");
+            printf(ANSI_ESC_RED "infoqueue is full\n" ANSI_ESC_RESET);
             return false;
         }
         audiolib::InfoItem item;
@@ -664,16 +668,16 @@ class Audio {
         logStr.appendf(":{} {}] ", line, func ? func : "");
         logStr.insert("[", 0);
 
-        if (level == 1 && CORE_DEBUG_LEVEL >= 1) {
+        if (level == 1 && CONFIG_LOG_DEFAULT_LEVEL >= 1) {
             logStr.append(ANSI_ESC_RED);
-        } else if (level == 2 && CORE_DEBUG_LEVEL >= 2) {
+        } else if (level == 2 && CONFIG_LOG_DEFAULT_LEVEL >= 2) {
             logStr.append(ANSI_ESC_YELLOW);
-        } else if (level == 3 && CORE_DEBUG_LEVEL >= 3) {
+        } else if (level == 3 && CONFIG_LOG_DEFAULT_LEVEL >= 3) {
             logStr.append(ANSI_ESC_GREEN);
-        } else if (level == 4 && CORE_DEBUG_LEVEL >= 4) {
+        } else if (level == 4 && CONFIG_LOG_DEFAULT_LEVEL >= 4) {
             logStr.append(ANSI_ESC_CYAN);
         } // debug
-        else if (level == 5 && CORE_DEBUG_LEVEL >= 4) {
+        else if (level == 5 && CONFIG_LOG_DEFAULT_LEVEL >= 4) {
             logStr.append(ANSI_ESC_WHITE);
         } // verbose
         else
@@ -695,15 +699,15 @@ class Audio {
             audio_info_callback(msg);
         else {
             if (level == 1)
-                log_e("%s", logStr.c_get());
+                printf(ANSI_ESC_RED "%s\n" ANSI_ESC_RESET, logStr.c_get());
             else if (level == 2)
-                log_w("%s", logStr.c_get());
+                printf(ANSI_ESC_YELLOW "%s\n" ANSI_ESC_RESET, logStr.c_get());
             else if (level == 3)
-                log_i("%s", logStr.c_get());
+                printf(ANSI_ESC_GREEN "%s\n" ANSI_ESC_RESET, logStr.c_get());
             else if (level == 4)
-                log_d("%s", logStr.c_get());
+                printf(ANSI_ESC_CYAN "%s\n" ANSI_ESC_RESET, logStr.c_get());
             else
-                log_v("%s", logStr.c_get());
+                printf(ANSI_ESC_WHITE "%s\n" ANSI_ESC_RESET, logStr.c_get());
         }
         logStr.reset();
     }

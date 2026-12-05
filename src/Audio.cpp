@@ -5805,12 +5805,6 @@ bool Audio::setPinout(uint8_t BCLK, uint8_t LRC, uint8_t DOUT, int8_t MCLK) {
     goto exit;
 #endif
 
-    m_f_psramFound = psramInit();
-    if (!m_f_psramFound) {
-        AUDIO_LOG_ERROR("PSRAM not found");
-        result = false;
-        goto exit;
-    }
     m_work_words = settings.DMA_FRAME_NUM * 2;
     SamplesBuff.setBufsize(128 * settings.DMA_FRAME_NUM); // must be a multiple of DMA_FRAME_NUM
     if (SamplesBuff.init() == 0) {
@@ -6610,6 +6604,7 @@ void Audio::calculateSpectrum(int32_t* buff, size_t len) {
         //--------------------------------------------------------------------------
 
         if (!m_fft_items.window.valid()) {
+            constexpr double PI = 3.1415926535897932384626433832795;
             m_fft_items.window.alloc_array(m_fft_items.FFT_SIZE, "fft_window");
             for (uint16_t i = 0; i < m_fft_items.FFT_SIZE; i++) { m_fft_items.window[i] = 0.5f * (1.0f - cosf(2.0f * PI * i / (m_fft_items.FFT_SIZE - 1))); }
         }
@@ -7401,7 +7396,7 @@ fail:
 }
 
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
-boolean Audio::streamDetection(uint32_t bytesAvail) {
+bool Audio::streamDetection(uint32_t bytesAvail) {
 
     if (InBuff.bufferFilled() < InBuff.getMaxBlockSize()) {
         if (m_sdet.cnt_slow == 0) { m_sdet.tmr_slow = millis(); }
@@ -7808,7 +7803,7 @@ uint64_t Audio::bigEndian(uint8_t* base, uint8_t numBytes, uint8_t shiftLeft) {
         result |= (uint64_t)(*(base + i)) << ((numBytes - i - 1) * shiftLeft); // Make sure the calculation is done correctly
     }
     if (result > SIZE_MAX) {
-        log_e("range overflow");
+        printf(ANSI_ESC_RED "range overflow\n" ANSI_ESC_RESET);
         return 0;
     }
     return result;
