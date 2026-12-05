@@ -6604,9 +6604,9 @@ void Audio::calculateSpectrum(int32_t* buff, size_t len) {
         //--------------------------------------------------------------------------
 
         if (!m_fft_items.window.valid()) {
-            constexpr double PI = 3.1415926535897932384626433832795;
+            const double pi = 3.1415926535897932384626433832795;
             m_fft_items.window.alloc_array(m_fft_items.FFT_SIZE, "fft_window");
-            for (uint16_t i = 0; i < m_fft_items.FFT_SIZE; i++) { m_fft_items.window[i] = 0.5f * (1.0f - cosf(2.0f * PI * i / (m_fft_items.FFT_SIZE - 1))); }
+            for (uint16_t i = 0; i < m_fft_items.FFT_SIZE; i++) { m_fft_items.window[i] = 0.5f * (1.0f - cosf(2.0f * pi * i / (m_fft_items.FFT_SIZE - 1))); }
         }
 
         //--------------------------------------------------------------------------
