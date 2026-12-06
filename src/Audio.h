@@ -22,9 +22,17 @@
 #include "sdkconfig.h"
 #include "esp_idf_version.h"
 #include "esp_dsp.h"
-#include <FS.h>
 #include <driver/i2s_std.h>
 #include "esp_timer.h"
+
+
+#if __has_include("FS.h")
+    #include "FS.h" // Arduino Version
+    #define HAS_FS 1
+#else
+    #include "common/fs.hpp"
+    #define HAS_FS 0
+#endif
 
 
 #ifndef I2S_GPIO_UNUSED
