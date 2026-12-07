@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1m                                                                                                                         ";
-/*  Updated on: Dec 05, 2026
+    Version 4.0.1n                                                                                                                         ";
+/*  Updated on: Dec 07, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -4120,7 +4120,7 @@ void Audio::processLocalFile() {
         }
     exit:
         ps_ptr<char> afn;                                // audio file name
-        if (m_audiofile) afn.assign(m_audiofile.name().c_get()); // store temporary the name
+        if (m_audiofile) afn.assign(m_audiofile.name()); // store temporary the name
         m_audioCurrentTime = 0;
         m_resumeFilePos = -1;
         m_f_haveNewFilePos = false;
