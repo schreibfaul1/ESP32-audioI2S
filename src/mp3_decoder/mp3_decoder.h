@@ -4,6 +4,18 @@
 #include "structs.h"
 #include "esp_timer.h"
 
+#ifndef pgm_read_word
+#define pgm_read_word(addr)           \
+  ({                                  \
+    typeof(addr) _addr = (addr);      \
+    *(const unsigned short *)(_addr); \
+  })
+#endif
+
+#ifndef pgm_read_byte
+#define pgm_read_byte(addr) (*(const unsigned char *)(addr))
+#endif
+
 class MP3Decoder : public Decoder {
 
   public:

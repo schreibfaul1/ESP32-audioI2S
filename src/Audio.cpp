@@ -743,6 +743,7 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
     return true;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+#if HAS_FS == 1
 bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
 
     ps_ptr<char> c_path;
@@ -795,6 +796,7 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
 exit:
     return res;
 }
+#endif
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::connecttospeech(const char* speech, const char* lang) {
 
@@ -4118,7 +4120,7 @@ void Audio::processLocalFile() {
         }
     exit:
         ps_ptr<char> afn;                                // audio file name
-        if (m_audiofile) afn.assign(m_audiofile.name()); // store temporary the name
+        if (m_audiofile) afn.assign(m_audiofile.name().c_get()); // store temporary the name
         m_audioCurrentTime = 0;
         m_resumeFilePos = -1;
         m_f_haveNewFilePos = false;
