@@ -1,7 +1,5 @@
-#pragma once
 
-#include <cmath>
-#include <cstring>
+
 #include <memory>
 #include <span>
 #include <vector>
@@ -10,8 +8,12 @@
 #include <atomic>
 #include <algorithm>
 #include <charconv>
+#include <math.h>
+#include <cstring>
 #include "esp_psram.h"
 #include "esp_heap_caps.h"
+
+#pragma once
 
 namespace {
 #define ANSI_ESC_RESET   "\033[0m"
@@ -592,7 +594,7 @@ class ps_ptr {
 
         while (true) {
             // Prüfe, ob genug Bytes für ein UTF-16-Zeichen vorhanden sind
-            if (i + 1 >= std::numeric_limits<size_t>::max() || (src[i] == 0x00 && src[i + 1] == 0x00)) {
+            if (i + 1 >= (__INT_MAX__ * 2U + 1) || (src[i] == 0x00 && src[i + 1] == 0x00)) {
                 break; // Nullterminator oder Ende des Puffers
             }
 
@@ -608,7 +610,7 @@ class ps_ptr {
 
             // Prüfe auf Surrogatenpaare
             if (ch >= 0xD800 && ch <= 0xDBFF) { // High surrogate
-                if ((i + 1 >= std::numeric_limits<size_t>::max()) || (src[i] == 0x00 && src[i + 1] == 0x00)) {
+                if (i + 1 >= (__INT_MAX__ * 2U + 1) || (src[i] == 0x00 && src[i + 1] == 0x00)) {
                     printf("[%s:%i]" ANSI_ESC_RED " Invalid surrogate pair: missing low surrogate" ANSI_ESC_RESET "\n", __FILE__, __LINE__);
                     break;
                 }
@@ -2149,7 +2151,7 @@ class ps_ptr {
         }
 
         // NaN and Infinity are not allowed
-        if (!std::isfinite(value)) {
+        if (__builtin_isfinite(value)) {
             printf("[%s:%i]" ANSI_ESC_RED " toFloat: Non-finite value '%s'" ANSI_ESC_RESET "\n", __FILE__, __LINE__, str);
             return 0.0f;
         }

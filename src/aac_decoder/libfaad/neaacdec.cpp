@@ -4339,8 +4339,9 @@ uint8_t NeaacDecoder::reordered_spectral_data(NeAACDecStruct* hDecoder, ic_strea
     uint16_t numberOfSegments, numberOfSets, numberOfCodewords;
     // codeword_t codeword[512];
     // bits_t     segment[512];
-    codeword_t* codeword = (codeword_t*)ps_malloc(sizeof(codeword_t) * 512);
-    bits_t*     segment = (bits_t*)ps_malloc(sizeof(bits_t) * 512);
+    heap_caps_malloc(sizeof(codeword_t) * 512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    codeword_t* codeword = (codeword_t*)heap_caps_malloc(sizeof(codeword_t) * 512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    bits_t*     segment = (bits_t*)heap_caps_malloc(sizeof(bits_t) * 512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     uint16_t    sp_offset[8];
     uint16_t    g, i, sortloop, set, bitsread;
     /*uint16_t bitsleft, codewordsleft*/;

@@ -4,6 +4,18 @@
 #include "structs.h"
 #include "esp_timer.h"
 
+#ifndef pgm_read_word
+#define pgm_read_word(addr)           \
+  ({                                  \
+    typeof(addr) _addr = (addr);      \
+    *(const unsigned short *)(_addr); \
+  })
+#endif
+
+#ifndef pgm_read_byte
+#define pgm_read_byte(addr) (*(const unsigned char *)(addr))
+#endif
+
 class MP3Decoder : public Decoder {
 
   public:
@@ -112,7 +124,7 @@ class MP3Decoder : public Decoder {
     uint64_t xSAR64(uint64_t x, int32_t n);
     int32_t  FASTABS(int32_t x); // xtensa has a fast abs instruction //fb
 
-    inline uint32_t ARDUINO_ISR_ATTR millis() {
+    inline uint32_t IRAM_ATTR millis() {
         return (uint32_t)(esp_timer_get_time() / 1000ULL);
     }
 
