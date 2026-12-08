@@ -8,6 +8,7 @@
     #include "../Audio.h"
     #include "esp_idf_version.h" // get IDF e.g. ESP_IDF_VERSION_MAJOR
     #include "sdkconfig.h"       // get TARGET, e.g. CONFIG_IDF_TARGET_ESP32S31
+    #include "nvs_flash.h"
 
 #if (defined(CONFIG_IDF_TARGET_ESP32S31) && (ESP_IDF_VERSION_MAJOR >= 6) && defined(AUDIO_BT_EN))
 
@@ -314,6 +315,8 @@ bool BT_Source::init(ps_ptr<char> devName) {
         AUDIO_LOG_WARN("Bluetooth already initialized");
         return true;
     }
+
+    nvs_flash_init();
 
     esp_log_level_set("BT_AVCT", ESP_LOG_ERROR);
     esp_log_level_set("BT_L2CAP", ESP_LOG_NONE);
