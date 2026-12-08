@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1n                                                                                                                         ";
-/*  Updated on: Dec 07, 2026
+    Version 4.0.1o                                                                                                                         ";
+/*  Updated on: Dec 08, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
