@@ -17,6 +17,7 @@ class IDFFile {
     FILE*        m_file = nullptr;
     ps_ptr<char> m_name;
     ps_ptr<char> m_path;
+    ps_ptr<char> m_base_path;
 
   public:
     IDFFile() = default;
@@ -25,9 +26,12 @@ class IDFFile {
 
     ~IDFFile() { close(); }
 
-    bool open(const char* path, const char* mode = "rb") {
+    bool open(const char* base_path, const char* path, const char* mode = "rb") {
         close();
-        m_file = fopen(path, mode);
+        m_base_path.copy_from(base_path);
+        ps_ptr<char> complete_path = base_path;
+        complete_path.append(path);
+        m_file = fopen(complete_path.c_get(), mode);
         m_path.copy_from(path);
         m_name = m_path.substr(m_path.last_index_of("/") + 1);
         return m_file != nullptr;
@@ -88,9 +92,9 @@ class IDFFile {
     ps_ptr<char> name() { return m_name; }
 
     ps_ptr<char> path() { return m_path; }
-};
 
-bool fileExists(const char* path) {
-    struct stat st;
-    return stat(path, &st) == 0;
-}
+    bool fileExists(const char* path) {
+        struct stat st;
+        return stat(path, &st) == 0;
+    }
+};

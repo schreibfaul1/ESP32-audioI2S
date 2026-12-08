@@ -27,10 +27,10 @@
 
 #if __has_include("FS.h")
 #include "FS.h" // Arduino Version
-#define HAS_FS 1
+#define HAS_ARDUINO_FS 1
 #else
 #include "common/fs.hpp"
-#define HAS_FS 0
+#define HAS_ARDUINO_FS 0
 #endif
 
 #ifndef I2S_GPIO_UNUSED
@@ -124,10 +124,10 @@ public:
     bool connecttohost(const char *host, const char *user = nullptr, const char *pwd = nullptr);
     bool connecttospeech(const char *speech, const char *lang);
 
-#if HAS_FS == 1
+#if HAS_ARDUINO_FS == 1
     bool connecttoFS(fs::FS &fs, const char *path, int32_t fileStartTime = -1); // Arduino
 #else
-    ; // IDF
+    bool connecttoFS(const char* base_path, const char* path, int32_t fileStartTime); // IDF
 #endif
 
     void setConnectionTimeout(uint16_t timeout_ms, uint16_t timeout_ms_ssl);
@@ -462,7 +462,7 @@ public:
     std::atomic<uint32_t> m_dmaFreeDesc = 0;
 
 private:
-#if HAS_FS == 1
+#if HAS_ARDUINO_FS == 1
     File m_audiofile;
 #else
     IDFFile m_audiofile;

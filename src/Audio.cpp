@@ -743,8 +743,11 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
     return true;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-#if HAS_FS == 1
+#if HAS_ARDUINO_FS == 1
 bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
+#else
+bool Audio::connecttoFS(const char* base_path, const char* path, int32_t fileStartTime) {
+#endif
 
     ps_ptr<char> c_path;
     ps_ptr<char> audioPath;
@@ -782,12 +785,22 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
 
     if (!c_path.starts_with("/")) c_path.insert("/", 0);
 
+#if HAS_ARDUINO_FS == 1
     if (!fs.exists(c_path.get())) {
         AUDIO_LOG_WARN("file not found: {}", c_path.get());
         goto exit;
     }
     info(*this, Audio::evt_info, "Reading file: \"{}\"", c_path.get());
     m_audiofile = fs.open(c_path.get());
+#else
+    if(!m_audiofile.open(base_path, c_path.c_get())){
+        AUDIO_LOG_WARN("file not found: {}", c_path.get());
+        goto exit;
+    }
+    else{
+        info(*this, Audio::evt_info, "Reading file: \"{}\"", c_path.get());
+    }
+#endif
     m_dataMode = AUDIO_LOCALFILE;
     m_audioFileSize = m_audiofile.size();
     m_f_running = true;
@@ -796,7 +809,6 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
 exit:
     return res;
 }
-#endif
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::connecttospeech(const char* speech, const char* lang) {
 
@@ -4120,7 +4132,7 @@ void Audio::processLocalFile() {
         }
     exit:
         ps_ptr<char> afn;                                // audio file name
-        if (m_audiofile) afn.assign(m_audiofile.name()); // store temporary the name
+        if (m_audiofile) afn.assignf("{}", m_audiofile.name()); // store temporary the name
         m_audioCurrentTime = 0;
         m_resumeFilePos = -1;
         m_f_haveNewFilePos = false;
