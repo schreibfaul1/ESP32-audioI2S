@@ -4,7 +4,7 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1o                                                                                                                         ";
+    Version 4.0.1p                                                                                                                         ";
 /*  Updated on: Dec 08, 2026
 
     Author: Wolle (schreibfaul1)
@@ -7949,7 +7949,7 @@ void Audio::performAudioTask() {
         playAudioData();
         xSemaphoreGive(mutex_audioTask);
         if (m_gain_ramp_timer + 1000 < millis()) m_gain_ramp_timer = millis(); // if millis() overflow
-        if (m_gain_ramp_timer + 50 > millis()) {
+        if (m_gain_ramp_timer + 50 <= millis()) {
             gain_ramp();
             m_gain_ramp_timer = millis();
         }
