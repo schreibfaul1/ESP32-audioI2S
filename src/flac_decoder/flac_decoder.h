@@ -73,6 +73,10 @@ class FlacDecoder : public Decoder {
     enum : uint8_t { DECODE_FRAME, DECODE_SUBFRAMES, OUT_SAMPLES };
     enum : uint8_t { FLAC_IDENTIFICATION_HEADER, FLAC_METADATA_BLOCK_HEADER, FLAC_DECODE };
 
+    const uint32_t m_mask[33] = {0x00000000, 0x00000001, 0x00000003, 0x00000007, 0x0000000f, 0x0000001f, 0x0000003f, 0x0000007f, 0x000000ff, 0x000001ff, 0x000003ff,
+                                 0x000007ff, 0x00000fff, 0x00001fff, 0x00003fff, 0x00007fff, 0x0000ffff, 0x0001ffff, 0x0003ffff, 0x0007ffff, 0x000fffff, 0x001fffff,
+                                 0x003fffff, 0x007fffff, 0x00ffffff, 0x01ffffff, 0x03ffffff, 0x07ffffff, 0x0fffffff, 0x1fffffff, 0x3fffffff, 0x7fffffff, 0xffffffff};
+
     typedef struct FLACMetadataBlock_t {
         // METADATA_BLOCK_STREAMINFO
         uint16_t minblocksize;    // The minimum block size (in samples) used in the stream.
