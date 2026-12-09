@@ -4,7 +4,7 @@
  * adapted to ESP32
  *
  * Created on: 03,07.2020
- * Updated on: 26.11.2026
+ * Updated on: 09.12.2026
  *
  * Author: Wolle
  *
@@ -1426,32 +1426,9 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
         const int32_t param = readUint(paramBits, bytesLeft);
 
         if (param < escapeParam) {
-            PROFILE_SCOPE_N(1000);
-#if 0
-            // Rice-coded partition
-            while (dst < dstEnd) {
-                if (m_f_bitReaderError) break;
-
-                uint32_t val = 0;
-                // Inline Rice unary prefix
-                while (readUint(1, bytesLeft) == 0) {
-                    val++;
-                    if (m_f_bitReaderError) { break; }
-                }
-
-                // Append remainder bits
-                val = (val << param) | readUint(param, bytesLeft);
-
-                // Convert to signed
-                int64_t signedVal = (val >> 1) ^ -(val & 1);
-                *dst++ = (int32_t)signedVal;
-            }
 
             // Rice-coded partition
             // fast path – local bit reader, unary prefix via clz
-#else
-            // Rice-coded partition
-            // 4.0.1r: szybka sciezka - lokalny czytnik bitow, prefiks unarny przez clz (zamiast jednego wywolania readUint na bit)
 
             const uint32_t pmask = (1u << param) - 1u;
             while (dst < dstEnd) {
@@ -1464,7 +1441,7 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
                     int32_t        left = *bytesLeft;
                     const uint8_t* in = m_flacInptr;
                     bool           slow = false;
-                    // petla po probkach, dopoki jest zapas bajtow i kod miesci sie w 32-bitowym oknie
+                    // loop through the samples until there are no more bytes left and the code fits within a 32-bit window
                     while (dst < dstEnd) {
                         if (left < 4) {
                             slow = true;
@@ -1495,7 +1472,7 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
                         ri--;
                         left++;
                         bb >>= 8;
-                    } // zwroc nieuzyte pelne bajty (jak w oryginale w buforze zostaje < 8 bitow)
+                    } // Return unused full bytes
                     m_flac_bitBuffer = bb;
                     m_flacBitBufferLen = (uint8_t)bl;
                     m_rIndex = (uint16_t)ri;
@@ -1503,7 +1480,7 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
                     if (!slow || dst >= dstEnd) continue;
                 }
 
-                // wolna sciezka (koniec danych, dlugi prefiks) - oryginalny kod
+                // free path (end of data, long prefix)
                 uint32_t val = 0;
                 // Inline Rice unary prefix
                 while (readUint(1, bytesLeft) == 0) {
@@ -1518,7 +1495,7 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
                 int64_t signedVal = (val >> 1) ^ -(val & 1);
                 *dst++ = (int32_t)signedVal;
             }
-#endif
+
         } else {
             // Escape partition (raw signed integers)
             const int32_t numBits = readUint(5, bytesLeft);
@@ -1564,7 +1541,7 @@ void FlacDecoder::restoreLinearPrediction(uint8_t ch, uint8_t shift, uint8_t sam
         for (int32_t i = order; i < m_numOfOutSamples; i++) {
             const int64_t* p = buf + i - 1;
             int64_t        sum = 0;
-            for (int32_t j = 0; j < order; j++) { sum += p[-j] * c[j]; }
+            for (int32_t j = 0; j < order; j++) { sum += (int64_t)(int32_t)p[-j] * (int64_t)c[j]; }   // The samples fit into an int32 -> 32×32×64 multiplication (mull+mulsh)
             buf[i] += (sum >> shift);
         }
     }
