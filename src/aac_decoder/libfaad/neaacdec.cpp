@@ -28,8 +28,9 @@
 ** $Id: bits.c,v 1.44 2007/11/01 12:33:29 menno Exp $
 **/
 
-#include "../../Audio.h"
 #include "neaacdec.h"
+#include "../../Audio.h"
+
 
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint8_t NeaacDecoder::get_sr_index(const uint32_t samplerate) {
@@ -1434,7 +1435,7 @@ uint32_t NeaacDecoder::faad_getbits_rev(bitfile* ld, uint32_t n) {
     ret = faad_showbits_rev(ld, n);
     faad_flushbits_rev(ld, n);
 #ifdef ANALYSIS
-    if (print) AAC_LOG_ERROR("{:04} {:02} bits, val: {:04}, variable: {} {}", dbg_count++, n, ret, var, dbg);
+    if (print) AUDIO_LOG_ERROR("{:04} {:02} bits, val: {:04}, variable: {} {}", dbg_count++, n, ret, var, dbg);
 #endif
     return ret;
 }
@@ -1512,7 +1513,7 @@ uint32_t NeaacDecoder::faad_getbits(bitfile* ld, uint32_t n) {
     ret = faad_showbits(ld, n);
     faad_flushbits(ld, n);
 #ifdef ANALYSIS
-    if (print) AAC_LOG_ERROR("{:04} {:02} bits, val: {:04}, variable: {} {}", dbg_count++, n, ret, var, dbg);
+    if (print) AUDIO_LOG_ERROR("{:04} {:02} bits, val: {:04}, variable: {} {}", dbg_count++, n, ret, var, dbg);
 #endif
     return ret;
 }
@@ -2134,7 +2135,7 @@ void NeaacDecoder::cfftf(uint16_t mdct_len, complex_t* c) {
             cfft_select = m_ccft2048.get();
             work_select = m_work2048.get();
             break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
     cfftf1neg(cfft_select->n, c, work_select, (const uint16_t*)cfft_select->ifac, (const complex_t*)cfft_select->tab, -1);
 }
@@ -2155,7 +2156,7 @@ void NeaacDecoder::cfftb(uint16_t mdct_len, complex_t* c) {
             cfft_select = m_ccft2048.get();
             work_select = m_work2048.get();
             break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
     cfftf1pos(cfft_select->n, c, work_select, (const uint16_t*)cfft_select->ifac, (const complex_t*)cfft_select->tab, +1);
 }
@@ -2254,7 +2255,7 @@ void NeaacDecoder::cffti(uint16_t mdct_len, uint16_t n) {
             cfft_select = m_ccft2048.get();
             m_work2048.alloc_array(n * sizeof(complex_t), "m_work2048");
             break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
     cfft_select->n = n;
 
@@ -3748,7 +3749,7 @@ void NeaacDecoder::faad_mdct_init(uint16_t mdct_len, uint16_t N) {
             m_mdct2048.alloc("m_mdct2048");
             mdct_new = m_mdct2048.get();
             break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
     assert(N % 8 == 0);
     mdct_new->N = N;
@@ -3810,7 +3811,7 @@ void NeaacDecoder::faad_mdct_end(uint16_t mdct_len) {
             m_ccft2048.reset();
             m_mdct2048.reset();
             break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
 }
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -3820,7 +3821,7 @@ void NeaacDecoder::faad_imdct(uint16_t mdct_len, real_t* X_in, real_t* X_out) {
         case 256: mdct_select = m_mdct256.get(); break;
         case 1024: mdct_select = m_mdct1024.get(); break;
         case 2048: mdct_select = m_mdct2048.get(); break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
     uint16_t  k;
     complex_t x;
@@ -3909,7 +3910,7 @@ void NeaacDecoder::faad_mdct(uint16_t mdct_len, real_t* X_in, real_t* X_out) {
         case 256: mdct_select = m_mdct256.get(); break;
         case 1024: mdct_select = m_mdct1024.get(); break;
         case 2048: mdct_select = m_mdct2048.get(); break;
-        default: AAC_LOG_ERROR("wrong length {}", mdct_len);
+        default: AUDIO_LOG_ERROR("wrong length {}", mdct_len);
     }
     uint16_t  k;
     complex_t x;
@@ -9187,7 +9188,7 @@ uint32_t NeaacDecoder::latmAudioMuxElement(latm_header* latm, bitfile* ld) {
         if (latm->version) latm->versionA = (uint8_t)faad_getbits(ld, 1);
         if (latm->versionA) {
             // dunno the payload format for versionA
-            AAC_LOG_ERROR("versionA not supported");
+            AUDIO_LOG_ERROR("versionA not supported");
             return 0;
         }
         if (latm->version) // read taraBufferFullness
@@ -9197,7 +9198,7 @@ uint32_t NeaacDecoder::latmAudioMuxElement(latm_header* latm, bitfile* ld) {
         latm->numPrograms = (uint8_t)faad_getbits(ld, 4) + 1;
         latm->numLayers = faad_getbits(ld, 3) + 1;
         if (latm->numPrograms > 1 || !latm->allStreamsSameTimeFraming || latm->numSubFrames > 1 || latm->numLayers > 1) {
-            AAC_LOG_ERROR("Unsupported LATM configuration: {} programs/ {} subframes, {} layers, allstreams: {}", latm->numPrograms, latm->numSubFrames, latm->numLayers,
+            AUDIO_LOG_ERROR("Unsupported LATM configuration: {} programs/ {} subframes, {} layers, allstreams: {}", latm->numPrograms, latm->numSubFrames, latm->numLayers,
                     latm->allStreamsSameTimeFraming);
             return 0;
         }
@@ -9233,12 +9234,12 @@ uint32_t NeaacDecoder::latmAudioMuxElement(latm_header* latm, bitfile* ld) {
         } else if (latm->framelen_type == 1) {
             latm->frameLength = faad_getbits(ld, 9);
             if (latm->frameLength == 0) {
-                AAC_LOG_ERROR("Invalid frameLength: 0");
+                AUDIO_LOG_ERROR("Invalid frameLength: 0");
                 return 0;
             }
             latm->frameLength = (latm->frameLength + 20) * 8;
         } else { // hellish CELP or HCVX stuff, discard
-            AAC_LOG_ERROR("Unsupported CELP/HCVX framelentype: {}", latm->framelen_type);
+            AUDIO_LOG_ERROR("Unsupported CELP/HCVX framelentype: {}", latm->framelen_type);
             return 0;
         }
         latm->otherDataLenBits = 0;
@@ -10987,10 +10988,10 @@ void NeaacDecoder::ps_mix_phase(ps_info* ps, qmf_t X_left[38][64], qmf_t X_right
                    if it is outside these boundaries, this is most likely an error. sanitize
                    it and try to process further. */
                 if (ps->iid_index[env][bk] < -no_iid_steps) {
-                    AAC_LOG_ERROR("Warning: invalid iid_index: {} < {}", ps->iid_index[env][bk], -no_iid_steps);
+                    AUDIO_LOG_ERROR("Warning: invalid iid_index: {} < {}", ps->iid_index[env][bk], -no_iid_steps);
                     ps->iid_index[env][bk] = -no_iid_steps;
                 } else if (ps->iid_index[env][bk] > no_iid_steps) {
-                    AAC_LOG_ERROR("Warning: invalid iid_index: {} > {}", ps->iid_index[env][bk], no_iid_steps);
+                    AUDIO_LOG_ERROR("Warning: invalid iid_index: {} > {}", ps->iid_index[env][bk], no_iid_steps);
                     ps->iid_index[env][bk] = no_iid_steps;
                 }
                 /* calculate the scalefactors c_1 and c_2 from the intensity differences */

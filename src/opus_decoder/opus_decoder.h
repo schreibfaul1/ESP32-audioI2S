@@ -2,10 +2,10 @@
 // based on Xiph.Org Foundation celt decoder
 #pragma once
 
-#include "../Audio.h"
 #include "celt.h"
-#include "range_decoder.h"
 #include "silk.h"
+#include "range_decoder.h"
+#include "../Audio.h"
 
 #define ANSI_ESC_RESET   "\033[0m"
 #define ANSI_ESC_BLACK   "\033[30m"
