@@ -1,5 +1,5 @@
 #pragma once
-#include "sdkconfig.h"       // get TARGET, e.g. CONFIG_IDF_TARGET_ESP32S31
+#include "sdkconfig.h" // get TARGET, e.g. CONFIG_IDF_TARGET_ESP32S31
 
 /* ----------------------COMPILE TIME DEFINITIONS ---------------- */
 #define PREFER_POINTERS // Use if target platform has address generators with autoincrement
@@ -14,17 +14,17 @@
 // #define DRM_SUPPORT // Allow decoding of Digital Radio Mondiale (DRM)
 #if (defined CONFIG_IDF_TARGET_ESP32S3 || defined CONFIG_IDF_TARGET_ESP32S31 || defined CONFIG_IDF_TARGET_ESP32P4)
     #define SBR_DEC // Allow decoding of SBR (Spectral Band Replication) profile AAC
-    #define PS_DEC // Allow decoding of PS (Parametric Stereo) profile AAC
+    #define PS_DEC  // Allow decoding of PS (Parametric Stereo) profile AAC
 #endif
 // #define SBR_LOW_POWER
 #define ALLOW_SMALL_FRAMELENGTH
 // #define LC_ONLY_DECODER // if you want a pure AAC LC decoder (independant of SBR_DEC and PS_DEC)
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 #ifdef DRM_SUPPORT // Allow decoding of Digital Radio Mondiale (DRM)
     #define DRM
     #define DRM_PS
-    #undef  PS_DEC
+    #undef PS_DEC
 #endif
 #ifdef LD_DEC /* LD can't do without LTP */
     #ifndef ERROR_RESILIENCE
@@ -63,7 +63,6 @@
 #endif
 /* END COMPILE TIME DEFINITIONS */
 
-
 #ifdef WORDS_BIGENDIAN
     #define ARCH_IS_BIG_ENDIAN
 #endif
@@ -74,7 +73,7 @@
 #endif
 #if defined(FIXED_POINT)
 #elif defined(USE_DOUBLE_PRECISION)
-#else                                   /* Normal floating point operation */
+#else /* Normal floating point operation */
     #ifdef HAVE_LRINTF
         #define HAS_LRINTF
         #define _ISOC9X_SOURCE 1
@@ -82,7 +81,6 @@
         #define __USE_ISOC9X   1
         #define __USE_ISOC99   1
     #endif
-
 
 #endif
 #ifndef HAS_LRINTF

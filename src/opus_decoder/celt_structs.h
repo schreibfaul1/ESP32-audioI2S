@@ -93,5 +93,3 @@ typedef struct _CELTDecoder {
     int32_t  postfilter_tapset_old;
     int32_t  preemph_memD[2];
 } CELTDecoder_t;
-
-

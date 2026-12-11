@@ -3,7 +3,7 @@
  * based on Xiph.Org Foundation celt decoder
  *
  *  Created on: 26.01.2023
- *  Updated on: 25.11.2026
+ *  Updated on: 11.12.2026
  */
 //----------------------------------------------------------------------------------------------------------------------
 //                                     O G G / O P U S     I M P L.
@@ -14,19 +14,19 @@
 bool OpusDecoder::init(size_t outBuffSize) {
 
     if (!rangedec) {
-        OPUS_LOG_ERROR("RangeDecoder is null");
+        AUDIO_LOG_ERROR("RangeDecoder is null");
         return false;
     }
     // }
 
     if (!silkdec) {
-        OPUS_LOG_ERROR("Failed to allocate SilkDecoder");
+        AUDIO_LOG_ERROR("Failed to allocate SilkDecoder");
         return false;
     }
     silkdec->init();
 
     if (!celtdec) {
-        OPUS_LOG_ERROR("Failed to allocate CeltDecoder");
+        AUDIO_LOG_ERROR("Failed to allocate CeltDecoder");
         return false;
     }
     celtdec->init();
@@ -52,7 +52,7 @@ bool OpusDecoder::init(size_t outBuffSize) {
     m_continued.filled = 0;
     m_continued.buffer.alloc(UINT16_MAX + 1, "m_continued_buffer");
     if (!m_continued.buffer.valid()) {
-        OPUS_LOG_ERROR("m_continued_buffer oom");
+        AUDIO_LOG_ERROR("m_continued_buffer oom");
         return false;
     }
     return true;
@@ -186,10 +186,10 @@ int32_t OpusDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf)
     if (m_ogg_items.segment_table.size()) {
         segmLen = m_ogg_items.segment_table[0];
         m_ogg_items.segment_table.pop_front();
-        // OPUS_LOG_INFO("segmLen {}", segmLen);
+        // AUDIO_LOG_INFO("segmLen {}", segmLen);
         if (m_continued.filled && m_f_oggContinuedPage) {
             if (m_continued.filled + segmLen > UINT16_MAX + 1) {
-                OPUS_LOG_ERROR("Continued packet exceeds buffer size");
+                AUDIO_LOG_ERROR("Continued packet exceeds buffer size");
                 m_continued.filled = 0;
                 return OPUS_ERR;
             }
@@ -218,7 +218,7 @@ int32_t OpusDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf)
         ret = parseOpusComment(inbuf, segmLen, m_opusCurrentFilePos + bytes_consumed);
 
         if (ret == OPUS_COMMENT_INVALID) {
-            OPUS_LOG_ERROR("Error in Opus comment page");
+            AUDIO_LOG_ERROR("Error in Opus comment page");
             return OPUS_ERR;
         } else if (ret == OPUS_COMMENT_NEED_MORE) { // more comment pages follows
             *bytesLeft -= segmLen;
@@ -270,7 +270,7 @@ int32_t OpusDecoder::opusDecodePage0(uint8_t* inbuf, int32_t* bytesLeft, uint32_
     //   m_opusCurrentFilePos += segmentLength;
     if (ret == 1) { m_opusPageNr++; }
     if (ret == 0) {
-        OPUS_LOG_ERROR("Opus head not found");
+        AUDIO_LOG_ERROR("Opus head not found");
         return OPUS_ERR;
     }
     if (ret < 0) return ret;
@@ -291,7 +291,7 @@ int32_t OpusDecoder::opusDecodePage3(uint8_t* inbuf, int32_t* bytesLeft, uint32_
 
     m_odp3.configNr = parseOpusTOC(inbuf[0]);
     if (m_odp3.configNr < 0) {
-        OPUS_LOG_ERROR("wrong config number: {}", m_odp3.configNr);
+        AUDIO_LOG_ERROR("wrong config number: {}", m_odp3.configNr);
         return OPUS_ERR;
     } // SILK or Hybrid mode
 
@@ -345,7 +345,7 @@ int32_t OpusDecoder::opusDecodePage3(uint8_t* inbuf, int32_t* bytesLeft, uint32_
             m_bandWidth = OPUS_BANDWIDTH_FULLBAND; // (20kHz bandpass)
             break;
         default:
-            OPUS_LOG_WARN("unknown bandwifth {}, m_odp3.configNr", m_odp3.configNr);
+            AUDIO_LOG_WARN("unknown bandwifth {}, m_odp3.configNr", m_odp3.configNr);
             m_endband = 21; // assume OPUS_BANDWIDTH_FULLBAND
             break;
     }
@@ -360,7 +360,7 @@ int32_t OpusDecoder::opusDecodePage3(uint8_t* inbuf, int32_t* bytesLeft, uint32_
     m_odp3.samplesPerFrame = opus_packet_get_samples_per_frame(inbuf, /*s_opusSamplerate*/ 48000);
 
 FramePacking: // https://www.tech-invite.com/y65/tinv-ietf-rfc-6716-2.html   3.2. Frame Packing
-              // OPUS_LOG_INFO("s_opusCountCode {}, configNr {}", m_opusCountCode, configNr);
+              // AUDIO_LOG_INFO("s_opusCountCode {}, configNr {}", m_opusCountCode, configNr);
 
     switch (m_opusCountCode) {
         case 0: // Code 0: One Frame in the Packet
@@ -376,7 +376,7 @@ FramePacking: // https://www.tech-invite.com/y65/tinv-ietf-rfc-6716-2.html   3.2
             ret = opus_FramePacking_Code3(inbuf, bytesLeft, outbuf, segmentLength, m_odp3.samplesPerFrame, &m_frameCount);
             break;
         default:
-            OPUS_LOG_ERROR("Opus unknown count code {}", m_opusCountCode);
+            AUDIO_LOG_ERROR("Opus unknown count code {}", m_opusCountCode);
             return OPUS_ERR;
             break;
     }
@@ -385,7 +385,7 @@ FramePacking: // https://www.tech-invite.com/y65/tinv-ietf-rfc-6716-2.html   3.2
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t OpusDecoder::opus_decode_frame(uint8_t* inbuf, int16_t* outbuf, int32_t packetLen, uint16_t samplesPerFrame) {
     if (!packetLen) {
-        OPUS_LOG_WARN("Opus packetLen is 0");
+        AUDIO_LOG_WARN("Opus packetLen is 0");
         return 0;
     }
     int      i, silk_ret = 0, celt_ret = 0;
@@ -550,12 +550,12 @@ int8_t OpusDecoder::opus_FramePacking_Code1(uint8_t* inbuf, int32_t* bytesLeft, 
         *bytesLeft -= 1;
         //    m_opusCurrentFilePos += 1;
         m_ofp3.c1fs = packetLen / 2;
-        // OPUS_LOG_WARN("OPUS countCode 1 len {}, c1fs {}", len, c1fs);
+        // AUDIO_LOG_WARN("OPUS countCode 1 len {}, c1fs {}", len, c1fs);
         *frameCount = 2;
     }
     if (*frameCount > 0) {
         ret = opus_decode_frame(inbuf, outbuf, m_ofp3.c1fs, samplesPerFrame);
-        // OPUS_LOG_WARN("code 1, ret {}", ret);
+        // AUDIO_LOG_WARN("code 1, ret {}", ret);
         if (ret < 0) {
             *frameCount = 0;
             return ret; // decode err
@@ -619,7 +619,7 @@ int8_t OpusDecoder::opus_FramePacking_Code2(uint8_t* inbuf, int32_t* bytesLeft, 
     }
     if (*frameCount == 2) {
         ret = opus_decode_frame(inbuf, outbuf, m_ofp2.firstFrameLength, samplesPerFrame);
-        // OPUS_LOG_WARN("code 2, ret {}", ret);
+        // AUDIO_LOG_WARN("code 2, ret {}", ret);
         if (ret < 0) {
             *frameCount = 0;
             return ret; // decode err
@@ -630,7 +630,7 @@ int8_t OpusDecoder::opus_FramePacking_Code2(uint8_t* inbuf, int32_t* bytesLeft, 
     }
     if (*frameCount == 1) {
         ret = opus_decode_frame(inbuf, outbuf, m_ofp2.secondFrameLength, samplesPerFrame);
-        // OPUS_LOG_WARN("code 2, ret {}", ret);
+        // AUDIO_LOG_WARN("code 2, ret {}", ret);
         if (ret < 0) {
             *frameCount = 0;
             return ret; // decode err
@@ -796,7 +796,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
 
         // A Code 3 packet requires at least a TOC and a frame count.
         if (packetLen < 2 || packetLen > *bytesLeft) {
-            OPUS_LOG_ERROR("Invalid Opus Code 3 packet length: {}, available: {}", packetLen, *bytesLeft);
+            AUDIO_LOG_ERROR("Invalid Opus Code 3 packet length: {}, available: {}", packetLen, *bytesLeft);
             return discardPacket(packetLen);
         }
 
@@ -824,13 +824,13 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
         *frameCount = m_ofp3.M;
 
         if (m_ofp3.M == 0 || m_ofp3.M > 48) {
-            OPUS_LOG_ERROR("Invalid Opus Code 3 frame count: {}", m_ofp3.M);
+            AUDIO_LOG_ERROR("Invalid Opus Code 3 frame count: {}", m_ofp3.M);
             return discardPacket(packetLen);
         }
 
         // An Opus packet may contain a maximum of 120 ms of audio.
         if ((uint32_t)m_ofp3.M * samplesPerFrame > 5760) {
-            OPUS_LOG_ERROR("Opus packet duration exceeds 120 ms");
+            AUDIO_LOG_ERROR("Opus packet duration exceeds 120 ms");
             return discardPacket(packetLen);
         }
 
@@ -846,7 +846,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
 
             do {
                 if (m_ofp3.idx >= (uint32_t)packetLen) {
-                    OPUS_LOG_ERROR("Truncated Opus padding header");
+                    AUDIO_LOG_ERROR("Truncated Opus padding header");
                     return discardPacket(packetLen);
                 }
 
@@ -859,7 +859,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
                 }
 
                 if (m_ofp3.paddingLength > (uint32_t)packetLen) {
-                    OPUS_LOG_ERROR("Invalid Opus padding length");
+                    AUDIO_LOG_ERROR("Invalid Opus padding length");
                     return discardPacket(packetLen);
                 }
 
@@ -874,7 +874,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
             for (uint8_t i = 0; i < m_ofp3.M - 1; i++) {
 
                 if (m_ofp3.idx >= (uint32_t)packetLen) {
-                    OPUS_LOG_ERROR("Truncated Opus VBR frame length");
+                    AUDIO_LOG_ERROR("Truncated Opus VBR frame length");
                     return discardPacket(packetLen);
                 }
 
@@ -884,7 +884,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
                 if (frameLen >= 252) {
 
                     if (m_ofp3.idx >= (uint32_t)packetLen) {
-                        OPUS_LOG_ERROR("Truncated two-byte Opus VBR length");
+                        AUDIO_LOG_ERROR("Truncated two-byte Opus VBR length");
                         return discardPacket(packetLen);
                     }
 
@@ -892,7 +892,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
                 }
 
                 if (frameLen > 1275) {
-                    OPUS_LOG_ERROR("Opus VBR frame too large: {}", frameLen);
+                    AUDIO_LOG_ERROR("Opus VBR frame too large: {}", frameLen);
                     return discardPacket(packetLen);
                 }
 
@@ -906,7 +906,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
         const uint32_t headerBytes = m_ofp3.idx;
 
         if (headerBytes + (uint32_t)m_ofp3.paddingLength > (uint32_t)packetLen) {
-            OPUS_LOG_ERROR("Opus header and padding exceed packet length");
+            AUDIO_LOG_ERROR("Opus header and padding exceed packet length");
             return discardPacket(packetLen);
         }
 
@@ -918,14 +918,14 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
         if (!m_ofp3.v) {
 
             if (compressedBytes % m_ofp3.M != 0) {
-                OPUS_LOG_ERROR("Invalid Opus CBR packet: {} bytes for {} frames", compressedBytes, m_ofp3.M);
+                AUDIO_LOG_ERROR("Invalid Opus CBR packet: {} bytes for {} frames", compressedBytes, m_ofp3.M);
                 return discardPacket(packetLen);
             }
 
             const uint32_t frameLen = compressedBytes / m_ofp3.M;
 
             if (frameLen > 1275) {
-                OPUS_LOG_ERROR("Opus CBR frame too large: {}", frameLen);
+                AUDIO_LOG_ERROR("Opus CBR frame too large: {}", frameLen);
                 return discardPacket(packetLen);
             }
 
@@ -942,14 +942,14 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
             for (uint8_t i = 0; i < m_ofp3.M - 1; i++) { signaledBytes += m_ofp3.vfs[i]; }
 
             if (signaledBytes > compressedBytes) {
-                OPUS_LOG_ERROR("Invalid Opus VBR lengths: {} > {}", signaledBytes, compressedBytes);
+                AUDIO_LOG_ERROR("Invalid Opus VBR lengths: {} > {}", signaledBytes, compressedBytes);
                 return discardPacket(packetLen);
             }
 
             const uint32_t lastFrameLen = compressedBytes - signaledBytes;
 
             if (lastFrameLen > 1275) {
-                OPUS_LOG_ERROR("Opus last VBR frame too large: {}", lastFrameLen);
+                AUDIO_LOG_ERROR("Opus last VBR frame too large: {}", lastFrameLen);
                 return discardPacket(packetLen);
             }
 
@@ -969,7 +969,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
     // 2. Decode the current frame
     // ------------------------------------------------------------
     if (*frameCount == 0) {
-        OPUS_LOG_ERROR("Opus Code 3 called without pending frames");
+        AUDIO_LOG_ERROR("Opus Code 3 called without pending frames");
         m_ofp3.firstCall = true;
         m_ofp3.idx = 0;
         return OPUS_ERR;
@@ -978,14 +978,14 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
     const uint8_t frameIndex = m_ofp3.M - *frameCount;
 
     if (frameIndex >= m_ofp3.M) {
-        OPUS_LOG_ERROR("Invalid Opus frame index: {}", frameIndex);
+        AUDIO_LOG_ERROR("Invalid Opus frame index: {}", frameIndex);
         return discardPacket(*bytesLeft);
     }
 
     const int32_t frameLen = m_ofp3.v ? m_ofp3.vfs[frameIndex] : m_ofp3.fs;
 
     if (frameLen < 0 || frameLen > *bytesLeft) {
-        OPUS_LOG_ERROR("Invalid Opus frame length: {}, available: {}", frameLen, *bytesLeft);
+        AUDIO_LOG_ERROR("Invalid Opus frame length: {}, available: {}", frameLen, *bytesLeft);
         return discardPacket(*bytesLeft);
     }
 
@@ -1008,7 +1008,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
 
     if (ret < 0) {
 
-        OPUS_LOG_ERROR("Opus Code 3 frame decode failed: {}", ret);
+        AUDIO_LOG_ERROR("Opus Code 3 frame decode failed: {}", ret);
 
         // Aktuellen und alle noch folgenden Frame-Bytes verwerfen.
         uint32_t remainingBytes = 0;
@@ -1037,7 +1037,7 @@ int8_t OpusDecoder::opus_FramePacking_Code3(uint8_t* inbuf, int32_t* bytesLeft, 
     // 3. Last frame: Use up the padding
     // ------------------------------------------------------------
     if (m_ofp3.paddingLength > *bytesLeft) {
-        OPUS_LOG_ERROR("Not enough bytes for Opus padding: {}, available: {}", m_ofp3.paddingLength, *bytesLeft);
+        AUDIO_LOG_ERROR("Not enough bytes for Opus padding: {}, available: {}", m_ofp3.paddingLength, *bytesLeft);
 
         *frameCount = 0;
         m_ofp3.firstCall = true;
@@ -1215,7 +1215,7 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
         ps_ptr<char> key = comment.substr(0, idx);
         ps_ptr<char> val = comment.substr(idx + 1);
         if (key.starts_with_icase("metadata_block_picture")) {
-            if (m_comment.item_vec.size() % 2 != 0) { OPUS_LOG_ERROR("vec.size is odd: {}", m_comment.item_vec.size()); }
+            if (m_comment.item_vec.size() % 2 != 0) { AUDIO_LOG_ERROR("vec.size is odd: {}", m_comment.item_vec.size()); }
             m_comment.item_vec[0] += strlen("METADATA_BLOCK_PICTURE=");
             for (int i = 0; i < m_comment.item_vec.size(); i += 2) {
                 m_comment.pic_vec.push_back(m_comment.item_vec[i]);                             // start pos
@@ -1223,8 +1223,8 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
             }
             m_comment.item_vec.clear();
             m_f_opusNewMetadataBlockPicture = true;
-            // for (int i = 0; i < m_comment.pic_vec.size(); i += 2) { OPUS_LOG_INFO("Segment {}   {} - {}", i / 2, m_comment.pic_vec[i], m_comment.pic_vec[i + 1]); }
-            OPUS_LOG_DEBUG("Skipping embedded picture ({} bytes)", val.size());
+            // for (int i = 0; i < m_comment.pic_vec.size(); i += 2) { AUDIO_LOG_INFO("Segment {}   {} - {}", i / 2, m_comment.pic_vec[i], m_comment.pic_vec[i + 1]); }
+            AUDIO_LOG_DEBUG("Skipping embedded picture ({} bytes)", val.size());
             return;
         }
         if (key.starts_with_icase("artist")) {
@@ -1263,7 +1263,7 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
         uint32_t       s = m_comment.comment_content.strlen(); // vorhandene länge
         if (s >= S_MAX) {
             // already full — nothing more to add
-            OPUS_LOG_DEBUG("comment_content already at or above MAX_COMMENT_SIZE ({} >= {})", s, S_MAX);
+            AUDIO_LOG_DEBUG("comment_content already at or above MAX_COMMENT_SIZE ({} >= {})", s, S_MAX);
             return;
         }
 
@@ -1271,7 +1271,7 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
         uint32_t available_space = S_MAX - s;
         uint32_t to_fill = (len <= available_space) ? len : available_space;
 
-        OPUS_LOG_DEBUG("strlen {}, incoming len {}, to_fill {}", s, len, to_fill);
+        AUDIO_LOG_DEBUG("strlen {}, incoming len {}, to_fill {}", s, len, to_fill);
 
         // defensive: wenn to_fill == 0, nichts tun
         if (to_fill == 0) return;
@@ -1299,16 +1299,16 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
         }
         if ((uint32_t)available_bytes < to_read) to_read = (uint32_t)available_bytes;
 
-        OPUS_LOG_DEBUG("to_read {}, available_bytes {}", to_read, available_bytes);
+        AUDIO_LOG_DEBUG("to_read {}, available_bytes {}", to_read, available_bytes);
         m_comment.start_pos = current_file_pos;
-        OPUS_LOG_DEBUG("partial start {}", m_comment.start_pos);
+        AUDIO_LOG_DEBUG("partial start {}", m_comment.start_pos);
         m_comment.item_vec.push_back(m_comment.start_pos);
         fill_content(inbuf, to_read);
         m_comment.save_len += to_read;
         m_comment.pointer = to_read;
         available_bytes -= to_read;
         if (m_comment.save_len == m_comment.comment_size) {
-            OPUS_LOG_DEBUG("end {}", m_comment.start_pos + to_read);
+            AUDIO_LOG_DEBUG("end {}", m_comment.start_pos + to_read);
             m_comment.item_vec.push_back(m_comment.start_pos + to_read);
             // m_comment.comment_content.println();
             parse_comment(m_comment.comment_content);
@@ -1316,7 +1316,7 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
             m_comment.oob = false;
             m_comment.list_length--;
         } else {
-            OPUS_LOG_DEBUG("partial end {}", m_comment.start_pos + nBytes);
+            AUDIO_LOG_DEBUG("partial end {}", m_comment.start_pos + nBytes);
             m_comment.item_vec.push_back(m_comment.start_pos + nBytes);
         }
         if (m_comment.list_length == 0) return OPUS_COMMENT_DONE;
@@ -1338,7 +1338,7 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
         m_comment.list_length = little_endian(inbuf + m_comment.pointer);
         m_comment.pointer += 4;
         available_bytes -= 4;
-        OPUS_LOG_DEBUG("VendorLen={}, CommentCount={}", vendorLength, m_comment.list_length);
+        AUDIO_LOG_DEBUG("VendorLen={}, CommentCount={}", vendorLength, m_comment.list_length);
         if (m_comment.list_length == 0) { return OPUS_COMMENT_DONE; }
     }
 
@@ -1354,7 +1354,7 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
             available_bytes -= bytes_to_copy;
             m_comment.pointer += bytes_to_copy;
 
-            OPUS_LOG_DEBUG("Partial length bytes collected: {}/4", m_comment.partial_length);
+            AUDIO_LOG_DEBUG("Partial length bytes collected: {}/4", m_comment.partial_length);
 
             if (m_comment.partial_length < 4) {
                 // still incomplete → need more data next call
@@ -1364,22 +1364,22 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
             // now we have all 4 bytes
             m_comment.comment_size = little_endian(m_comment.length_bytes);
             m_comment.partial_length = 0; // reset for next comment
-            OPUS_LOG_DEBUG("m_comment.comment_size (assembled) {}", m_comment.comment_size);
+            AUDIO_LOG_DEBUG("m_comment.comment_size (assembled) {}", m_comment.comment_size);
         } else {
             memcpy(m_comment.length_bytes, inbuf + (nBytes - available_bytes), 4);
             m_comment.comment_size = little_endian(m_comment.length_bytes);
             m_comment.pointer += 4;
             available_bytes -= 4;
-            OPUS_LOG_DEBUG("m_comment.comment_size {}", m_comment.comment_size);
+            AUDIO_LOG_DEBUG("m_comment.comment_size {}", m_comment.comment_size);
         }
 
         if (m_comment.comment_size <= available_bytes) { // can completely read
             m_comment.start_pos = current_file_pos + m_comment.pointer;
-            OPUS_LOG_DEBUG("start {}", m_comment.start_pos);
+            AUDIO_LOG_DEBUG("start {}", m_comment.start_pos);
             m_comment.item_vec.push_back(m_comment.start_pos);
             fill_content(inbuf + (nBytes - available_bytes), m_comment.comment_size);
             m_comment.end_pos = m_comment.start_pos + m_comment.comment_size;
-            OPUS_LOG_DEBUG("end {}", m_comment.end_pos);
+            AUDIO_LOG_DEBUG("end {}", m_comment.end_pos);
             m_comment.item_vec.push_back(m_comment.end_pos);
             m_comment.pointer += m_comment.comment_size;
             available_bytes -= m_comment.comment_size;
@@ -1391,11 +1391,11 @@ int32_t OpusDecoder::parseOpusComment(uint8_t* inbuf, int32_t nBytes, uint32_t c
 
         else { // out of bounds
             m_comment.start_pos = current_file_pos + nBytes - available_bytes;
-            OPUS_LOG_DEBUG("start {}", m_comment.start_pos);
+            AUDIO_LOG_DEBUG("start {}", m_comment.start_pos);
             m_comment.item_vec.push_back(m_comment.start_pos);
             fill_content(inbuf + (nBytes - available_bytes), available_bytes);
             m_comment.save_len = available_bytes;
-            OPUS_LOG_DEBUG("partial_end {}", m_comment.start_pos + m_comment.save_len);
+            AUDIO_LOG_DEBUG("partial_end {}", m_comment.start_pos + m_comment.save_len);
             m_comment.item_vec.push_back(m_comment.start_pos + m_comment.save_len);
             m_comment.pointer = 0;
             m_comment.oob = true;
@@ -1425,15 +1425,15 @@ int32_t OpusDecoder::parseOpusHead(uint8_t* inbuf, int32_t nBytes) { // referenc
     uint8_t channelMap = *(inbuf + 18);
 
     if (channelCount == 0 || channelCount > 2) {
-        OPUS_LOG_ERROR("Opus channels out of range, ch: {}", channelCount);
+        AUDIO_LOG_ERROR("Opus channels out of range, ch: {}", channelCount);
         return OPUS_ERR;
     }
     m_opusChannels = channelCount;
-    //    OPUS_LOG_INFO("sampleRate {}", sampleRate);
+    //    AUDIO_LOG_INFO("sampleRate {}", sampleRate);
     //    if(sampleRate != 48000 && sampleRate != 44100) return ERR_OPUS_INVALID_SAMPLERATE;
     m_opusSamplerate = sampleRate;
     if (channelMap > 1) {
-        OPUS_LOG_ERROR("Opus extra channels not supported");
+        AUDIO_LOG_ERROR("Opus extra channels not supported");
         return OPUS_ERR;
     }
 
@@ -1441,17 +1441,17 @@ int32_t OpusDecoder::parseOpusHead(uint8_t* inbuf, int32_t nBytes) { // referenc
 
     m_opusError = celtdec->celt_decoder_init(m_opusChannels);
     if (m_opusError < 0) {
-        OPUS_LOG_ERROR("The CELT Decoder could not be initialized");
+        AUDIO_LOG_ERROR("The CELT Decoder could not be initialized");
         return OPUS_ERR;
     }
     m_opusError = celtdec->celt_decoder_ctl(CELT_SET_SIGNALLING_REQUEST, 0);
     if (m_opusError < 0) {
-        OPUS_LOG_ERROR("The CELT Decoder could not be initialized");
+        AUDIO_LOG_ERROR("The CELT Decoder could not be initialized");
         return OPUS_ERR;
     }
     m_opusError = celtdec->celt_decoder_ctl(CELT_SET_END_BAND_REQUEST, 21);
     if (m_opusError < 0) {
-        OPUS_LOG_ERROR("The CELT Decoder could not be initialized");
+        AUDIO_LOG_ERROR("The CELT Decoder could not be initialized");
         return OPUS_ERR;
     }
 
@@ -1467,12 +1467,12 @@ int32_t OpusDecoder::parseOGG(uint8_t* inbuf, int32_t* bytesLeft) {
     // any pointer update: inbuf += -1 reads the byte in front of the buffer, and
     // *bytesLeft -= -1 makes the caller believe one extra byte is available.
     if (idx < 0) {
-        OPUS_LOG_ERROR("Opus decoder asynchron, 'OggS' not found");
+        AUDIO_LOG_ERROR("Opus decoder asynchron, 'OggS' not found");
         return OPUS_ERR;
     }
     if (idx != 0) {
         if (m_f_oggContinuedPage) {
-            OPUS_LOG_ERROR("Opus decoder asynchron, 'OggS' not found");
+            AUDIO_LOG_ERROR("Opus decoder asynchron, 'OggS' not found");
             return OPUS_ERR;
         }
         inbuf += idx;
@@ -1546,7 +1546,7 @@ int32_t OpusDecoder::parseOGG(uint8_t* inbuf, int32_t* bytesLeft) {
     uint16_t headerSize = pageSegments + 27;
 
     if (firstPage || continuedPage || lastPage) {
-        // OPUS_LOG_INFO("firstPage {}  continuedPage {}  lastPage {}", firstPage, continuedPage, lastPage);
+        // AUDIO_LOG_INFO("firstPage {}  continuedPage {}  lastPage {}", firstPage, continuedPage, lastPage);
     }
 
     *bytesLeft -= headerSize;
@@ -1565,12 +1565,12 @@ int32_t OpusDecoder::findSyncWord(uint8_t* buf, int32_t nBytes) {
     // assume we have a ogg wrapper
     int32_t idx = OPUS_specialIndexOf(buf, "OggS", nBytes);
     if (idx >= 0) { // Magic Word found
-                    //    OPUS_LOG_INFO("OggS found at {}", idx);
+                    //    AUDIO_LOG_INFO("OggS found at {}", idx);
         m_f_opusParseOgg = true;
         return idx;
     }
     m_f_opusParseOgg = false;
-    OPUS_LOG_ERROR("Opus syncword not found");
+    AUDIO_LOG_ERROR("Opus syncword not found");
     return OPUS_ERR;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

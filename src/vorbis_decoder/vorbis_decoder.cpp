@@ -31,7 +31,7 @@ bool VorbisDecoder::init(size_t outBuffSize) {
     m_outBuffSize = outBuffSize;
     m_continued.buffer.alloc(UINT16_MAX + 1, "m_continued_buffer");
     if (!m_continued.buffer.valid()) {
-        VORBIS_LOG_ERROR("m_continued_buffer oom");
+        AUDIO_LOG_ERROR("m_continued_buffer oom");
         m_f_isValid = false;
     }
     return m_f_isValid;
@@ -163,7 +163,7 @@ int32_t VorbisDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbu
     if (!m_ogg_items.segment_table.size()) {
         ret = parse_OGG(inbuf, bytesLeft);
         m_f_parseOggDone = true;
-        if (!m_ogg_items.segment_table.size()) { /* VORBIS_LOG_WARN("OggS without segments?") */
+        if (!m_ogg_items.segment_table.size()) { /* AUDIO_LOG_WARN("OggS without segments?") */
             ;
         }
         goto exit;
@@ -176,7 +176,7 @@ int32_t VorbisDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbu
     if (m_ogg_items.segment_table.size()) {
         m_vorbis_segment_length = m_ogg_items.segment_table[0];
         m_ogg_items.segment_table.pop_front();
-        VORBIS_LOG_DEBUG("continue {}", m_f_oggContinuedPage);
+        AUDIO_LOG_DEBUG("continue {}", m_f_oggContinuedPage);
     }
 
     if (m_pageNr < 4)
@@ -198,7 +198,7 @@ int32_t VorbisDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbu
             ret = vorbisDecodePage4(inbuf, bytesLeft, m_vorbis_segment_length, pcm16); // decode audio
             break;
         default:
-            VORBIS_LOG_ERROR("unknown page {}", m_pageNr);
+            AUDIO_LOG_ERROR("unknown page {}", m_pageNr);
             ret = VORBIS_ERR;
             break;
     }
@@ -209,7 +209,7 @@ exit:
     }
     if (ret >= 0) { m_vorbisCurrentFilePos += bytesLeft_begin - (*bytesLeft); }
     if (ret < 0) {
-        VORBIS_LOG_ERROR("ret {}", ret);
+        AUDIO_LOG_ERROR("ret {}", ret);
         dropTransientOggState();
     }
     if (ret == 0) {
@@ -239,11 +239,11 @@ int32_t VorbisDecoder::vorbisDecodePage1(uint8_t* inbuf, int32_t* bytesLeft, uin
     clearGlobalConfigurations(); // if a new codebook is required, delete the old one
     int32_t idx = special_index_of(inbuf, "vorbis", 10);
     if (idx == 1) {
-        // VORBIS_LOG_INFO("first packet (identification segmentLength) {}", segmentLength);
+        // AUDIO_LOG_INFO("first packet (identification segmentLength) {}", segmentLength);
         m_identificatonHeaderLength = segmentLength;
         ret = parseVorbisFirstPacket(inbuf, segmentLength);
     } else {
-        VORBIS_LOG_ERROR("vorbis identificator not found");
+        AUDIO_LOG_ERROR("vorbis identificator not found");
         ret = VORBIS_ERR;
     }
 
@@ -257,16 +257,16 @@ int32_t VorbisDecoder::vorbisDecodePage2(uint8_t* inbuf, int32_t* bytesLeft, uin
     ret = parseVorbisComment(inbuf, segmentLength, current_file_pos);
 
     if (ret == VORBIS_COMMENT_INVALID) {
-        VORBIS_LOG_DEBUG("VORBIS_COMMENT_INVALID");
+        AUDIO_LOG_DEBUG("VORBIS_COMMENT_INVALID");
     } else if (ret == VORBIS_COMMENT_NEED_MORE) {
-        VORBIS_LOG_DEBUG("VORBIS_COMMENT_NEED_MORE");
+        AUDIO_LOG_DEBUG("VORBIS_COMMENT_NEED_MORE");
         *bytesLeft -= segmentLength;
     } else if (ret == VORBIS_COMMENT_DONE) {
-        VORBIS_LOG_DEBUG("VORBIS_COMMENT_DONE");
+        AUDIO_LOG_DEBUG("VORBIS_COMMENT_DONE");
         *bytesLeft -= segmentLength;
-        VORBIS_LOG_DEBUG("bytesLeft {}", *bytesLeft);
+        AUDIO_LOG_DEBUG("bytesLeft {}", *bytesLeft);
     } else {
-        VORBIS_LOG_DEBUG("VORBIS_UNKNOWN");
+        AUDIO_LOG_DEBUG("VORBIS_UNKNOWN");
     }
     return ret;
 }
@@ -278,13 +278,13 @@ int32_t VorbisDecoder::vorbisDecodePage3(uint8_t* inbuf, int32_t* bytesLeft, uin
         if (idx == 1) {
             m_oggPage3Len = segmentLength - 7;           // skip ".vorbis"
             bitReader_setData(inbuf + 7, m_oggPage3Len); // skip also ".vorbis"
-            VORBIS_LOG_DEBUG(" segmentLength {}", segmentLength);
+            AUDIO_LOG_DEBUG(" segmentLength {}", segmentLength);
             ret = parseVorbisCodebook();
         } else {
-            VORBIS_LOG_ERROR("no \"vorbis\" something went wrong, segmentLenght: {}", segmentLength);
+            AUDIO_LOG_ERROR("no \"vorbis\" something went wrong, segmentLenght: {}", segmentLength);
         }
     } else {
-        VORBIS_LOG_ERROR("setup segment too short, segmentLenght: {}", segmentLength);
+        AUDIO_LOG_ERROR("setup segment too short, segmentLenght: {}", segmentLength);
     }
 
     // Page 4 is the audio decoder. Enter it only after a complete setup and a live DSP state.
@@ -295,7 +295,7 @@ int32_t VorbisDecoder::vorbisDecodePage3(uint8_t* inbuf, int32_t* bytesLeft, uin
         if (m_dsp_state.valid()) {
             m_pageNr = 4;
         } else {
-            VORBIS_LOG_ERROR("Vorbis DSP state was not created");
+            AUDIO_LOG_ERROR("Vorbis DSP state was not created");
             ret = VORBIS_ERR;
             m_pageNr = 0;
         }
@@ -337,7 +337,7 @@ int32_t VorbisDecoder::vorbisDecodePage4(uint8_t* inbuf, int32_t* bytesLeft, uin
             m_vorbisValidSamples = 0;
             ret = VORBIS_PARSE_OGG_DONE;
         }
-        VORBIS_LOG_DEBUG("last page, sl {}", segmentLength);
+        AUDIO_LOG_DEBUG("last page, sl {}", segmentLength);
         goto exit;
     }
 
@@ -345,7 +345,7 @@ int32_t VorbisDecoder::vorbisDecodePage4(uint8_t* inbuf, int32_t* bytesLeft, uin
         if (m_f_oggContinuedPage) {
             m_f_oggContinuedPage = false;
             if (!vorbis_last_segment_fits(m_ogg_items.lastSegmentTableLen, segmentLength)) {
-                VORBIS_LOG_ERROR("continued segment {} + {} exceeds {}", m_ogg_items.lastSegmentTableLen, segmentLength, VORBIS_LAST_SEGMENT_CAPACITY);
+                AUDIO_LOG_ERROR("continued segment {} + {} exceeds {}", m_ogg_items.lastSegmentTableLen, segmentLength, VORBIS_LAST_SEGMENT_CAPACITY);
                 m_ogg_items.lastSegmentTableLen = 0;
                 ret = VORBIS_ERR;
                 goto exit;
@@ -371,7 +371,7 @@ int32_t VorbisDecoder::vorbisDecodePage4(uint8_t* inbuf, int32_t* bytesLeft, uin
             bitReader_setData(inbuf, segmentLength);
             ret = vorbis_dsp_synthesis(inbuf, segmentLength, outbuf);
             if (ret < 0) {
-                VORBIS_LOG_ERROR("segmentLength {}", segmentLength);
+                AUDIO_LOG_ERROR("segmentLength {}", segmentLength);
                 ps_ptr<uint8_t> hd;
                 hd.set_name("p4");
                 hd.copy_from(inbuf, 10);
@@ -382,7 +382,7 @@ int32_t VorbisDecoder::vorbisDecodePage4(uint8_t* inbuf, int32_t* bytesLeft, uin
         }
     } else {
         if (!vorbis_last_segment_fits(0, segmentLength)) {
-            VORBIS_LOG_ERROR("deferred segment {} exceeds {}", segmentLength, VORBIS_LAST_SEGMENT_CAPACITY);
+            AUDIO_LOG_ERROR("deferred segment {} exceeds {}", segmentLength, VORBIS_LAST_SEGMENT_CAPACITY);
             m_ogg_items.lastSegmentTableLen = 0;
             ret = VORBIS_ERR;
             goto exit;
@@ -395,7 +395,7 @@ int32_t VorbisDecoder::vorbisDecodePage4(uint8_t* inbuf, int32_t* bytesLeft, uin
 exit:
     if (ret == OV_ENOTAUDIO) {
         m_vorbisValidSamples = 0;
-        VORBIS_LOG_INFO("non audio package at pos {}", m_vorbisCurrentFilePos);
+        AUDIO_LOG_INFO("non audio package at pos {}", m_vorbisCurrentFilePos);
         ret = 0;
     }
     *bytesLeft -= segmentLength;
@@ -501,26 +501,26 @@ int32_t VorbisDecoder::parseVorbisFirstPacket(uint8_t* inbuf, int16_t nBytes) { 
     m_blocksizes[1] = 1 << ((blocksize & 0xF0) >> 4);
 
     if (m_blocksizes[0] < 64) {
-        VORBIS_LOG_ERROR("Vorbis, blocksize[0] too low {}", m_blocksizes[0]);
+        AUDIO_LOG_ERROR("Vorbis, blocksize[0] too low {}", m_blocksizes[0]);
         return -1;
     }
     if (m_blocksizes[1] < m_blocksizes[0]) {
-        VORBIS_LOG_ERROR("Vorbis, m_blocksizes[1] {} is smaller than m_blocksizes[0] {}", m_blocksizes[1], m_blocksizes[0]);
+        AUDIO_LOG_ERROR("Vorbis, m_blocksizes[1] {} is smaller than m_blocksizes[0] {}", m_blocksizes[1], m_blocksizes[0]);
         return -1;
     }
     if (m_blocksizes[1] > 8192) {
-        VORBIS_LOG_ERROR("Vorbis, m_blocksizes[1] is too big: {}", m_blocksizes[1]);
+        AUDIO_LOG_ERROR("Vorbis, m_blocksizes[1] is too big: {}", m_blocksizes[1]);
         return -1;
     }
 
     if (channels < 1 || channels > 2) {
-        VORBIS_LOG_ERROR("Vorbis, nr of channels is not valid ch={}", channels);
+        AUDIO_LOG_ERROR("Vorbis, nr of channels is not valid ch={}", channels);
         return -1;
     }
     m_vorbisChannels = channels;
 
     if (sampleRate < 4096 || sampleRate > 64000) {
-        VORBIS_LOG_ERROR("Vorbis, sampleRate is not valid sr={}", sampleRate);
+        AUDIO_LOG_ERROR("Vorbis, sampleRate is not valid sr={}", sampleRate);
         return -1;
     }
     m_vorbisSamplerate = sampleRate;
@@ -542,7 +542,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
         ps_ptr<char> key = comment.substr(0, idx);
         ps_ptr<char> val = comment.substr(idx + 1);
         if (key.starts_with_icase("metadata_block_picture")) {
-            if (m_comment.item_vec.size() % 2 != 0) { VORBIS_LOG_ERROR("vec.size is odd: {}", m_comment.item_vec.size()); }
+            if (m_comment.item_vec.size() % 2 != 0) { AUDIO_LOG_ERROR("vec.size is odd: {}", m_comment.item_vec.size()); }
             m_comment.item_vec[0] += strlen("METADATA_BLOCK_PICTURE=");
             for (int i = 0; i < m_comment.item_vec.size(); i += 2) {
                 m_comment.pic_vec.push_back(m_comment.item_vec[i]);                             // start pos
@@ -551,7 +551,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
             m_comment.item_vec.clear();
             m_f_newMetadataBlockPicture = true;
             // for (int i = 0; i < m_comment.pic_vec.size(); i += 2) { OPUS_LOG_INFO("Segment {}   {} - {}", i / 2, m_comment.pic_vec[i], m_comment.pic_vec[i + 1]); }
-            VORBIS_LOG_DEBUG("Skipping embedded picture ({} bytes)", val.size());
+            AUDIO_LOG_DEBUG("Skipping embedded picture ({} bytes)", val.size());
             return;
         }
         if (key.starts_with_icase("artist")) {
@@ -591,7 +591,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
         uint32_t       s = m_comment.comment_content.strlen(); // vorhandene länge
         if (s >= S_MAX) {
             // already full — nothing more to add
-            VORBIS_LOG_DEBUG("comment_content already at or above MAX_COMMENT_SIZE ({} >= {})", s, S_MAX);
+            AUDIO_LOG_DEBUG("comment_content already at or above MAX_COMMENT_SIZE ({} >= {})", s, S_MAX);
             return;
         }
 
@@ -599,7 +599,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
         uint32_t available_space = S_MAX - s;
         uint32_t to_fill = (len <= available_space) ? len : available_space;
 
-        VORBIS_LOG_DEBUG("strlen {}, incoming len {}, to_fill {}", s, len, to_fill);
+        AUDIO_LOG_DEBUG("strlen {}, incoming len {}, to_fill {}", s, len, to_fill);
 
         // defensive: wenn to_fill == 0, nichts tun
         if (to_fill == 0) return;
@@ -627,16 +627,16 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
         }
         if ((uint32_t)available_bytes < to_read) to_read = (uint32_t)available_bytes;
 
-        VORBIS_LOG_DEBUG("to_read {}, available_bytes {}", to_read, available_bytes);
+        AUDIO_LOG_DEBUG("to_read {}, available_bytes {}", to_read, available_bytes);
         m_comment.start_pos = current_file_pos;
-        VORBIS_LOG_DEBUG("partial start {}", m_comment.start_pos);
+        AUDIO_LOG_DEBUG("partial start {}", m_comment.start_pos);
         m_comment.item_vec.push_back(m_comment.start_pos);
         fill_content(inbuf, to_read);
         m_comment.save_len += to_read;
         m_comment.pointer = to_read;
         available_bytes -= to_read;
         if (m_comment.save_len == m_comment.comment_size) {
-            VORBIS_LOG_DEBUG("end {}", m_comment.start_pos + to_read);
+            AUDIO_LOG_DEBUG("end {}", m_comment.start_pos + to_read);
             m_comment.item_vec.push_back(m_comment.start_pos + to_read);
             // m_comment.comment_content.println();
             parse_comment(m_comment.comment_content);
@@ -644,7 +644,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
             m_comment.oob = false;
             m_comment.list_length--;
         } else {
-            VORBIS_LOG_DEBUG("partial end {}", m_comment.start_pos + nBytes);
+            AUDIO_LOG_DEBUG("partial end {}", m_comment.start_pos + nBytes);
             m_comment.item_vec.push_back(m_comment.start_pos + nBytes);
         }
         if (m_comment.list_length == 0) return VORBIS_COMMENT_DONE;
@@ -665,7 +665,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
         m_comment.list_length = little_endian(inbuf + m_comment.pointer);
         m_comment.pointer += 4;
         available_bytes -= 4;
-        VORBIS_LOG_DEBUG("VendorLen={}, CommentCount={}", vendorLength, m_comment.list_length);
+        AUDIO_LOG_DEBUG("VendorLen={}, CommentCount={}", vendorLength, m_comment.list_length);
     }
 
     // 🔹 3. read comments
@@ -680,7 +680,7 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
             available_bytes -= bytes_to_copy;
             m_comment.pointer += bytes_to_copy;
 
-            VORBIS_LOG_DEBUG("Partial length bytes collected: {}/4", m_comment.partial_length);
+            AUDIO_LOG_DEBUG("Partial length bytes collected: {}/4", m_comment.partial_length);
 
             if (m_comment.partial_length < 4) {
                 // still incomplete → need more data next call
@@ -690,22 +690,22 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
             // now we have all 4 bytes
             m_comment.comment_size = little_endian(m_comment.length_bytes);
             m_comment.partial_length = 0; // reset for next comment
-            VORBIS_LOG_DEBUG("m_comment.comment_size (assembled) {}", m_comment.comment_size);
+            AUDIO_LOG_DEBUG("m_comment.comment_size (assembled) {}", m_comment.comment_size);
         } else {
             memcpy(m_comment.length_bytes, inbuf + (nBytes - available_bytes), 4);
             m_comment.comment_size = little_endian(m_comment.length_bytes);
             m_comment.pointer += 4;
             available_bytes -= 4;
-            VORBIS_LOG_DEBUG("m_comment.comment_size {}", m_comment.comment_size);
+            AUDIO_LOG_DEBUG("m_comment.comment_size {}", m_comment.comment_size);
         }
 
         if (m_comment.comment_size <= available_bytes) { // can completely read
             m_comment.start_pos = current_file_pos + m_comment.pointer;
-            VORBIS_LOG_DEBUG("start {}", m_comment.start_pos);
+            AUDIO_LOG_DEBUG("start {}", m_comment.start_pos);
             m_comment.item_vec.push_back(m_comment.start_pos);
             fill_content(inbuf + (nBytes - available_bytes), m_comment.comment_size);
             m_comment.end_pos = m_comment.start_pos + m_comment.comment_size;
-            VORBIS_LOG_DEBUG("end {}", m_comment.end_pos);
+            AUDIO_LOG_DEBUG("end {}", m_comment.end_pos);
             m_comment.item_vec.push_back(m_comment.end_pos);
             m_comment.pointer += m_comment.comment_size;
             available_bytes -= m_comment.comment_size;
@@ -717,11 +717,11 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
 
         else { // out of bounds
             m_comment.start_pos = current_file_pos + m_comment.pointer;
-            VORBIS_LOG_DEBUG("start {}", m_comment.start_pos);
+            AUDIO_LOG_DEBUG("start {}", m_comment.start_pos);
             m_comment.item_vec.push_back(m_comment.start_pos);
             fill_content(inbuf + (nBytes - available_bytes), available_bytes);
             m_comment.save_len = available_bytes;
-            VORBIS_LOG_DEBUG("partial_end {}", m_comment.start_pos + m_comment.save_len);
+            AUDIO_LOG_DEBUG("partial_end {}", m_comment.start_pos + m_comment.save_len);
             m_comment.item_vec.push_back(m_comment.start_pos + m_comment.save_len);
             m_comment.pointer = 0;
             m_comment.oob = true;
@@ -755,11 +755,11 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
         m_nrOfCodebooks = static_cast<uint8_t>(rawBooks + 1);
     }
     m_codebooks.calloc_array(m_nrOfCodebooks, "m_codebooks");
-    VORBIS_LOG_DEBUG("nr of codebooks {}", m_nrOfCodebooks);
+    AUDIO_LOG_DEBUG("nr of codebooks {}", m_nrOfCodebooks);
     for (i = 0; i < m_nrOfCodebooks; i++) {
-        VORBIS_LOG_DEBUG("codebooks {}", i);
+        AUDIO_LOG_DEBUG("codebooks {}", i);
         ret = vorbis_book_unpack(m_codebooks.get() + i);
-        if (ret) VORBIS_LOG_ERROR("Vorbis codebook {} returned  a err", i);
+        if (ret) AUDIO_LOG_ERROR("Vorbis codebook {} returned  a err", i);
         if (ret) goto err_out;
     }
 
@@ -768,7 +768,7 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
     for (; i >= 0; i--) {
         ret = bitReader(16);
         if (ret != 0) {
-            VORBIS_LOG_ERROR("err while reading backend settings");
+            AUDIO_LOG_ERROR("err while reading backend settings");
             goto err_out;
         }
     }
@@ -776,12 +776,12 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
     if (!read_count(6, m_nrOfFloors)) { goto err_out; }
     m_floor_param.calloc_array(m_nrOfFloors, "m_floor_param");
     m_floor_type.alloc(sizeof(int8_t) * m_nrOfFloors, "m_floor_type");
-    VORBIS_LOG_DEBUG("nr of floors {}", m_nrOfFloors);
+    AUDIO_LOG_DEBUG("nr of floors {}", m_nrOfFloors);
     for (i = 0; i < m_nrOfFloors; i++) {
-        VORBIS_LOG_DEBUG("floors {}", i);
+        AUDIO_LOG_DEBUG("floors {}", i);
         m_floor_type[i] = bitReader(16);
         if (m_floor_type[i] < 0 || m_floor_type[i] >= VI_FLOORB) {
-            VORBIS_LOG_ERROR("err while reading floors");
+            AUDIO_LOG_ERROR("err while reading floors");
             goto err_out;
         }
         if (m_floor_type[i]) {
@@ -790,7 +790,7 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
             m_floor_param[i] = floor0_info_unpack();
         }
         if (!m_floor_param[i].valid()) {
-            VORBIS_LOG_ERROR("floor parameter not found");
+            AUDIO_LOG_ERROR("floor parameter not found");
             goto err_out;
         }
     }
@@ -798,11 +798,11 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
     /* residue backend settings */
     if (!read_count(6, m_nrOfResidues)) { goto err_out; }
     m_residue_param.calloc_array(m_nrOfResidues, "m_residue_param");
-    VORBIS_LOG_DEBUG("nr of residues {}", m_nrOfResidues);
+    AUDIO_LOG_DEBUG("nr of residues {}", m_nrOfResidues);
     for (i = 0; i < m_nrOfResidues; i++) {
-        VORBIS_LOG_DEBUG("residue {}", i);
+        AUDIO_LOG_DEBUG("residue {}", i);
         if (res_unpack(m_residue_param.get() + i)) {
-            VORBIS_LOG_ERROR("err while unpacking residues");
+            AUDIO_LOG_ERROR("err while unpacking residues");
             goto err_out;
         }
     }
@@ -813,7 +813,7 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
     for (i = 0; i < m_nrOfMaps; i++) {
         if (bitReader(16) != 0) goto err_out;
         if (mapping_info_unpack(m_map_param.get() + i)) {
-            VORBIS_LOG_ERROR("err while unpacking mappings");
+            AUDIO_LOG_ERROR("err while unpacking mappings");
             goto err_out;
         }
     }
@@ -827,17 +827,17 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
         if (bitReader(16)) goto err_out;
         m_mode_param[i].mapping = bitReader(8);
         if (m_mode_param[i].mapping >= m_nrOfMaps) {
-            VORBIS_LOG_ERROR("too many modes");
+            AUDIO_LOG_ERROR("too many modes");
             goto err_out;
         }
     }
 
     if (bitReader(1) != 1) {
-        VORBIS_LOG_ERROR("codebooks, end bit not found");
+        AUDIO_LOG_ERROR("codebooks, end bit not found");
         goto err_out;
     }
     // if(m_setupHeaderLength != m_bitReader.headptr - m_bitReader.data){
-    //     VORBIS_LOG_ERROR("Error reading setup header, assumed {} bytes, read {} bytes", m_setupHeaderLength, m_bitReader.headptr - m_bitReader.data);
+    //     AUDIO_LOG_ERROR("Error reading setup header, assumed {} bytes, read {} bytes", m_setupHeaderLength, m_bitReader.headptr - m_bitReader.data);
     //     goto err_out;
     // }
     /* top level EOP check */
@@ -846,7 +846,7 @@ int32_t VorbisDecoder::parseVorbisCodebook() {
 
 err_out:
     //    vorbis_info_clear(vi);
-    VORBIS_LOG_ERROR("err in codebook!  at pos {}", m_bitReader.headptr - m_bitReader.data);
+    AUDIO_LOG_ERROR("err in codebook!  at pos {}", m_bitReader.headptr - m_bitReader.data);
     return (OV_EBADHEADER);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -861,12 +861,12 @@ int32_t VorbisDecoder::parse_OGG(uint8_t* inbuf, int32_t* bytesLeft) {
     // any pointer update: inbuf += -1 reads the byte in front of the buffer, and
     // *bytesLeft -= -1 makes the caller believe one extra byte is available.
     if (idx < 0) {
-        VORBIS_LOG_ERROR("Vorbis decoder asynchron, 'OggS' not found");
+        AUDIO_LOG_ERROR("Vorbis decoder asynchron, 'OggS' not found");
         return VORBIS_ERR;
     }
     if (idx != 0) {
         if (m_f_oggContinuedPage) {
-            VORBIS_LOG_ERROR("Vorbis decoder asynchron, 'OggS' not found");
+            AUDIO_LOG_ERROR("Vorbis decoder asynchron, 'OggS' not found");
             return VORBIS_ERR;
         }
         inbuf += idx;
@@ -938,7 +938,7 @@ int32_t VorbisDecoder::parse_OGG(uint8_t* inbuf, int32_t* bytesLeft) {
     uint16_t headerSize = pageSegments + 27;
 
     if (firstPage || continuedPage || lastPage) {
-        // VORBIS_LOG_INFO("firstPage {}  continuedPage {}  lastPage {}", firstPage, continuedPage, lastPage);
+        // AUDIO_LOG_INFO("firstPage {}  continuedPage {}  lastPage {}", firstPage, continuedPage, lastPage);
     }
 
     *bytesLeft -= headerSize;
@@ -957,10 +957,10 @@ int32_t VorbisDecoder::findSyncWord(uint8_t* buf, int32_t nBytes) {
     // assume we have a ogg wrapper
     int32_t idx = special_index_of(buf, "OggS", nBytes);
     if (idx >= 0) { // Magic Word found
-                    //    VORBIS_LOG_INFO("OggS found at {}", idx);
+                    //    AUDIO_LOG_INFO("OggS found at {}", idx);
         return idx;
     }
-    VORBIS_LOG_ERROR("Vorbis, sync 'OggS' not found");
+    AUDIO_LOG_ERROR("Vorbis, sync 'OggS' not found");
     return VORBIS_ERR;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -981,18 +981,18 @@ int32_t VorbisDecoder::vorbis_book_unpack(codebook_t* s) {
 
     /* make sure alignment is correct */
     if (bitReader(24) != 0x564342) {
-        VORBIS_LOG_ERROR("Vorbis, string \"VCB\" not found"); // VorbisCodeBook
-        goto _eofout;                                         // "BCV"
+        AUDIO_LOG_ERROR("Vorbis, string \"VCB\" not found"); // VorbisCodeBook
+        goto _eofout;                                        // "BCV"
     }
 
     /* first the basic parameters */
     ret = bitReader(16);
-    if (ret < 0) VORBIS_LOG_ERROR("error in vorbis_book_unpack, ret ={}", ret);
-    if (ret > 255) VORBIS_LOG_ERROR("error in vorbis_book_unpack, ret ={}", ret);
+    if (ret < 0) AUDIO_LOG_ERROR("error in vorbis_book_unpack, ret ={}", ret);
+    if (ret > 255) AUDIO_LOG_ERROR("error in vorbis_book_unpack, ret ={}", ret);
     s->dim = (uint8_t)ret;
     s->entries = bitReader(24);
     if (s->entries == -1) {
-        VORBIS_LOG_ERROR("no entries in unpack codebooks ?");
+        AUDIO_LOG_ERROR("no entries in unpack codebooks ?");
         goto _eofout;
     }
 
@@ -1152,7 +1152,7 @@ int32_t VorbisDecoder::vorbis_book_unpack(codebook_t* s) {
                 }
             }
             break;
-        default: VORBIS_LOG_ERROR("maptype {} schould be 0, 1 or 2", maptype); goto _errout;
+        default: AUDIO_LOG_ERROR("maptype {} schould be 0, 1 or 2", maptype); goto _errout;
     }
     if (oggpack_eop()) goto _eofout;
     return 0; // ok
@@ -1256,22 +1256,22 @@ int32_t VorbisDecoder::bitReader(uint16_t nBits) {
             int32_t  oggLen = 256;
             int32_t  ret = parse_OGG(pageStart, &oggLen);
             uint32_t header_consumed = (256 - oggLen);
-            VORBIS_LOG_DEBUG("header_consumed {}", header_consumed);
+            AUDIO_LOG_DEBUG("header_consumed {}", header_consumed);
             if (ret != VORBIS_PARSE_OGG_DONE) {
-                VORBIS_LOG_ERROR("bitReader: failed to continue across Ogg page");
+                AUDIO_LOG_ERROR("bitReader: failed to continue across Ogg page");
                 return -1;
             }
 
             // Apply first segment
             if (!m_ogg_items.segment_table.empty()) {
-                VORBIS_LOG_DEBUG("old segment {}", m_vorbis_segment_length);
+                AUDIO_LOG_DEBUG("old segment {}", m_vorbis_segment_length);
                 m_vorbis_segment_length = m_ogg_items.segment_table.front();
                 m_ogg_items.segment_table.pop_front();
-                VORBIS_LOG_DEBUG("new segment {}", m_vorbis_segment_length);
+                AUDIO_LOG_DEBUG("new segment {}", m_vorbis_segment_length);
                 uint32_t header_consumed = (256 - oggLen);
                 m_ogg_items.bytes_consumed_from_other = m_vorbis_segment_length + header_consumed;
             } else {
-                VORBIS_LOG_ERROR("bitReader: empty Ogg segment table");
+                AUDIO_LOG_ERROR("bitReader: empty Ogg segment table");
                 return -1;
             }
 
@@ -1290,7 +1290,7 @@ int32_t VorbisDecoder::bitReader(uint16_t nBits) {
             m_bitReader.headptr = m_bitReader.data;
             m_bitReader.headend = m_vorbis_segment_length;
 
-            VORBIS_LOG_INFO("BitReader: crossed Ogg boundary (bits_left={}, new_segment={})", bits_left, m_vorbis_segment_length);
+            AUDIO_LOG_INFO("BitReader: crossed Ogg boundary (bits_left={}, new_segment={})", bits_left, m_vorbis_segment_length);
             continue;
         }
 
@@ -1316,7 +1316,7 @@ int32_t VorbisDecoder::bitReader(uint16_t nBits) {
         }
     }
 
-    if (m_bitReader.headend <= 0) { VORBIS_LOG_WARN("bitReader nearly empty: {} bytes left", m_bitReader.headend); }
+    if (m_bitReader.headend <= 0) { AUDIO_LOG_WARN("bitReader nearly empty: {} bytes left", m_bitReader.headend); }
 
     return val;
 }
@@ -1333,7 +1333,7 @@ int8_t VorbisDecoder::bitReader_adv(uint16_t nBits) {
 
     // Check if we would go past the end
     if (byteAdvance > (uint32_t)m_bitReader.headend || (byteAdvance == (uint32_t)m_bitReader.headend && m_bitReader.headbit > 0)) {
-        VORBIS_LOG_ERROR("bitReader_adv: ran out of data (advance={}, left={})", byteAdvance, m_bitReader.headend);
+        AUDIO_LOG_ERROR("bitReader_adv: ran out of data (advance={}, left={})", byteAdvance, m_bitReader.headend);
         return -1;
     }
 
@@ -1633,7 +1633,7 @@ uint8_t VorbisDecoder::_book_maptype1_quantvals(codebook_t* b) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t VorbisDecoder::oggpack_eop() {
     if (m_bitReader.headptr - m_bitReader.data > m_bitReader.length) {
-        VORBIS_LOG_INFO("s_bitReader.headptr - data {}, bitReader.length {}", m_bitReader.headptr - m_bitReader.data, m_bitReader.length);
+        AUDIO_LOG_INFO("s_bitReader.headptr - data {}, bitReader.length {}", m_bitReader.headptr - m_bitReader.data, m_bitReader.length);
         return -1;
     }
     return 0;
@@ -1950,7 +1950,7 @@ void VorbisDecoder::vorbis_book_clear(ps_ptr<codebook_t>& v) {
     s += v.size();
     v.reset();
     m_nrOfCodebooks = 0;
-    // VORBIS_LOG_INFO("free codebook_t {} bytes", s);
+    // AUDIO_LOG_INFO("free codebook_t {} bytes", s);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t VorbisDecoder::vorbis_dsp_synthesis(uint8_t* inbuf, uint16_t len, int16_t* outbuf) {
@@ -2242,7 +2242,7 @@ int32_t* VorbisDecoder::floor1_inverse1(ps_ptr<vorbis_info_floor>& in, int32_t* 
 
         return (fit_value);
     } else {
-        // VORBIS_LOG_ERROR("err in br");
+        // AUDIO_LOG_ERROR("err in br");
         ;
     }
 eop:
@@ -2330,7 +2330,7 @@ int32_t VorbisDecoder::decode_packed_entry_number(codebook_t* book) {
         return chase;
     }
     bitReader_adv(read + 1);
-    VORBIS_LOG_ERROR("read {}", read);
+    AUDIO_LOG_ERROR("read {}", read);
     return (VORBIS_ERR);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -3264,7 +3264,7 @@ int32_t VorbisDecoder::vorbis_dsp_pcmout(int16_t* outBuff, int32_t outBuffSize) 
             int32_t i;
             if (n > outBuffSize) {
                 n = outBuffSize;
-                VORBIS_LOG_ERROR("outBufferSize too small, must be min {} (int16_t) words", n);
+                AUDIO_LOG_ERROR("outBufferSize too small, must be min {} (int16_t) words", n);
             }
             for (i = 0; i < m_vorbisChannels; i++) {
                 mdct_unroll_lap(m_blocksizes[0], m_blocksizes[1], m_dsp_state->lW, m_dsp_state->W, m_dsp_state->work[i].get(), m_dsp_state->mdctright[i].get(), _vorbis_window(m_blocksizes[0] >> 1),

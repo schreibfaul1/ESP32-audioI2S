@@ -1,18 +1,17 @@
 #include "range_decoder.h"
-#include <assert.h>
 #include <algorithm>
-
+#include <assert.h>
 
 RangeDecoder::RangeDecoder() : m_buf(nullptr) {}
 
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* This is a faster version of ec_tell_frac() that takes advantage of the low (1/8 bit) resolution to use just a linear function followed by a lookup to determine the exact transition thresholds. */
 uint32_t RangeDecoder::tell_frac() {
     static constexpr uint32_t correction[8] = {35733, 38967, 42495, 46340, 50535, 55109, 60097, 65535};
-    uint32_t nbits;
-    uint32_t r;
-    int32_t l;
-    uint32_t b;
+    uint32_t                  nbits;
+    uint32_t                  r;
+    int32_t                   l;
+    uint32_t                  b;
     nbits = m_nbits_total << EC_BITRES;
     l = EC_ILOG(m_rng);
     r = m_rng >> (l - 16);
@@ -21,7 +20,7 @@ uint32_t RangeDecoder::tell_frac() {
     l = (l << 3) + b;
     return nbits - l;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /*Normalizes the contents of val and rng so that rng lies entirely in the high-order symbol.*/
 void RangeDecoder::dec_normalize() {
     /*If the range is too small, rescale it and input some bits.*/
@@ -36,11 +35,11 @@ void RangeDecoder::dec_normalize() {
         /*Take the rest of the bits we need from this new symbol.*/
         sym = (sym << EC_SYM_BITS | m_rem) >> (EC_SYM_BITS - EC_CODE_EXTRA);
         /*And subtract them from val, capped to be less than EC_CODE_TOP.*/
-        m_val = ((m_val << EC_SYM_BITS) + (EC_SYM_MAX & ~sym)) & ((EC_CODE_TOP) - 1);
+        m_val = ((m_val << EC_SYM_BITS) + (EC_SYM_MAX & ~sym)) & ((EC_CODE_TOP)-1);
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-void RangeDecoder::dec_init(uint8_t *_buf, uint32_t _storage) {
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+void RangeDecoder::dec_init(uint8_t* _buf, uint32_t _storage) {
 
     m_buf = _buf;
     m_storage = _storage;
@@ -56,11 +55,11 @@ void RangeDecoder::dec_init(uint8_t *_buf, uint32_t _storage) {
     /*Normalize the interval.*/
     dec_normalize();
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t RangeDecoder::dec_uint(uint32_t _ft) {
     uint32_t ft;
     uint32_t s;
-    int32_t ftb;
+    int32_t  ftb;
     /*In order to optimize EC_ILOG(), it is undefined for the value 0.*/
     assert(_ft > 1);
     _ft--;
@@ -82,10 +81,10 @@ uint32_t RangeDecoder::dec_uint(uint32_t _ft) {
         return s;
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t RangeDecoder::dec_bits(uint32_t _bits) {
     uint32_t window;
-    int32_t available;
+    int32_t  available;
     uint32_t ret;
     window = m_end_window;
     available = m_nend_bits;
@@ -103,9 +102,9 @@ uint32_t RangeDecoder::dec_bits(uint32_t _bits) {
     m_nbits_total += _bits;
     return ret;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t RangeDecoder::laplace_decode(uint32_t fs, int32_t decay) {
-    int32_t val = 0;
+    int32_t  val = 0;
     uint32_t fl;
     uint32_t fm;
     fm = decode_bin(15);

@@ -8,7 +8,6 @@
 #include "aac_decoder.h"
 #include "libfaad/neaacdec.h"
 
-
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 AACDecoder::AACDecoder(Audio& audioRef) : Decoder(audioRef), audio(audioRef), m_neaacdec(std::make_unique<NeaacDecoder>()) {}
 
@@ -154,11 +153,11 @@ int32_t AACDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf) 
         if (err == -100)
             return AAC_ID3_HDR; // ID3 header found
         else {
-            if (getErrorMessage(abs(err)).level == AAC_ERROR) AAC_LOG_ERROR("{}", getErrorMessage(abs(err)).text);
-            if (getErrorMessage(abs(err)).level == AAC_WARN) AAC_LOG_WARN("{}", getErrorMessage(abs(err)).text);
-            if (getErrorMessage(abs(err)).level == AAC_INFO) AAC_LOG_INFO("{}", getErrorMessage(abs(err)).text);
-            if (getErrorMessage(abs(err)).level == AAC_DEBUG) AAC_LOG_DEBUG("{}", getErrorMessage(abs(err)).text);
-            if (getErrorMessage(abs(err)).level == AAC_VERBOSE) AAC_LOG_VERBOSE("{}", getErrorMessage(abs(err)).text);
+            if (getErrorMessage(abs(err)).level == AAC_ERROR) AUDIO_LOG_ERROR("{}", getErrorMessage(abs(err)).text);
+            if (getErrorMessage(abs(err)).level == AAC_WARN) AUDIO_LOG_WARN("{}", getErrorMessage(abs(err)).text);
+            if (getErrorMessage(abs(err)).level == AAC_INFO) AUDIO_LOG_INFO("{}", getErrorMessage(abs(err)).text);
+            if (getErrorMessage(abs(err)).level == AAC_DEBUG) AUDIO_LOG_DEBUG("{}", getErrorMessage(abs(err)).text);
+            if (getErrorMessage(abs(err)).level == AAC_VERBOSE) AUDIO_LOG_VERBOSE("{}", getErrorMessage(abs(err)).text);
         }
     } else {
         if (m_aacChannels == 1 && !m_frameInfo.isPS) { // ESP32-S3 and -P4 has ParametricStereo activated

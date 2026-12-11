@@ -4,7 +4,7 @@
  * adapted to ESP32
  *
  * Created on: 03,07.2020
- * Updated on: 09.12.2026
+ * Updated on: 11.12.2026
  *
  * Author: Wolle
  *
@@ -22,30 +22,30 @@ constexpr uint32_t FLAC_MAX_VORBIS_COMMENT_ENTRY_LENGTH = 1024 * 1024;
 
 bool FlacDecoder::init(size_t outBuffSize) {
     if (!FLACFrameHeader.alloc_array(1, "FLACFrameHeader")) {
-        FLAC_LOG_ERROR("not enough memory to allocate FLAC frame header");
+        AUDIO_LOG_ERROR("not enough memory to allocate FLAC frame header");
         m_valid = false;
         return false;
     }
     if (!FLACFrameHeader.valid()) {
-        FLAC_LOG_ERROR("FLAC frame header allocation returned invalid pointer");
+        AUDIO_LOG_ERROR("FLAC frame header allocation returned invalid pointer");
         m_valid = false;
         return false;
     }
     if (!FLACMetadataBlock.alloc_array(1, "FLACMetadataBlock")) {
-        FLAC_LOG_ERROR("not enough memory to allocate FLAC metadata block");
+        AUDIO_LOG_ERROR("not enough memory to allocate FLAC metadata block");
         FLACFrameHeader.reset();
         m_valid = false;
         return false;
     }
     if (!FLACMetadataBlock.valid()) {
-        FLAC_LOG_ERROR("FLAC metadata block allocation returned invalid pointer");
+        AUDIO_LOG_ERROR("FLAC metadata block allocation returned invalid pointer");
         FLACFrameHeader.reset();
         m_valid = false;
         return false;
     }
     m_continued.buffer.alloc(UINT16_MAX + 1, "m_continued_buffer");
     if (!m_continued.buffer.valid()) {
-        FLAC_LOG_ERROR("m_continued_buffer oom");
+        AUDIO_LOG_ERROR("m_continued_buffer oom");
         return false;
     }
 
@@ -157,7 +157,7 @@ uint32_t FlacDecoder::readUint(uint8_t nBits, int32_t* bytesLeft) {
         m_rIndex++;
         (*bytesLeft)--;
         if (*bytesLeft == -1) {
-            FLAC_LOG_ERROR("bitreader is negative");
+            AUDIO_LOG_ERROR("bitreader is negative");
             break;
         }
         m_flac_bitBuffer = (m_flac_bitBuffer << 8) | temp;
@@ -176,7 +176,7 @@ void FlacDecoder::alignToByte() {
 //              F L A C - D E C O D E R
 //----------------------------------------------------------------------------------------------------------------------
 void FlacDecoder::setRawBlockParams(uint8_t channels, uint32_t sampleRate, uint8_t BPS, uint32_t tsis, uint32_t AuDaLength) {
-    FLAC_LOG_DEBUG("channels {}, sampleRate {}, BPS {}, tsis {}, AuDaLength {}", channels, sampleRate, BPS, tsis, AuDaLength);
+    AUDIO_LOG_DEBUG("channels {}, sampleRate {}, BPS {}, tsis {}, AuDaLength {}", channels, sampleRate, BPS, tsis, AuDaLength);
     FLACMetadataBlock->numChannels = channels;
     FLACMetadataBlock->sampleRate = sampleRate;
     FLACMetadataBlock->bitsPerSample = BPS;
@@ -358,9 +358,9 @@ bool FlacDecoder::FLACFindMagicWord(unsigned char* buf, int32_t nBytes) {
         (void)lmdbf;
         (void)bt;
         (void)lomd;
-        // FLAC_LOG_INFO("Last-metadata-block flag: {}", lmdbf);
-        // FLAC_LOG_INFO("block type: {}", bt);
-        // FLAC_LOG_INFO("Length (in bytes) of metadata to follow: {}", lomd);
+        // AUDIO_LOG_INFO("Last-metadata-block flag: {}", lmdbf);
+        // AUDIO_LOG_INFO("block type: {}", bt);
+        // AUDIO_LOG_INFO("Length (in bytes) of metadata to follow: {}", lomd);
         return true;
     }
     return false;
@@ -384,13 +384,13 @@ int32_t FlacDecoder::parseOGG(uint8_t* inbuf, int32_t* bytesLeft) {
     int32_t idx = FLAC_specialIndexOf(inbuf, "OggS", 6);
 
     if (idx < 0) {
-        FLAC_LOG_ERROR("Flac decoder asyncron, \"OggS\" not found");
+        AUDIO_LOG_ERROR("Flac decoder asyncron, \"OggS\" not found");
         return FLAC_ERR;
     }
 
     if (idx != 0) {
         if (m_f_oggContinuedPage) {
-            FLAC_LOG_ERROR("Flac decoder asyncron, \"OggS\" not found");
+            AUDIO_LOG_ERROR("Flac decoder asyncron, \"OggS\" not found");
             return FLAC_ERR;
         }
         inbuf += idx;
@@ -448,12 +448,12 @@ int32_t FlacDecoder::parseOGG(uint8_t* inbuf, int32_t* bytesLeft) {
     }
     m_f_oggContinuedPacket = (pageSegments > 0 && inbuf[27 + pageSegments - 1] == 255);
 
-    // for(int32_t i = 0; i< m_flacSegmTableVec.size(); i++){FLAC_LOG_INFO("{}", m_flacSegmTableVec[i]);}
+    // for(int32_t i = 0; i< m_flacSegmTableVec.size(); i++){AUDIO_LOG_INFO("{}", m_flacSegmTableVec[i]);}
 
     uint32_t headerSize = pageSegments + 27;
 
     if (firstPage || continuedPage || lastPage) {
-        // FLAC_LOG_INFO("firstPage {}  continuedPage {}  lastPage {}", firstPage, continuedPage, lastPage);
+        // AUDIO_LOG_INFO("firstPage {}  continuedPage {}  lastPage {}", firstPage, continuedPage, lastPage);
     }
 
     *bytesLeft -= headerSize;
@@ -486,10 +486,10 @@ int32_t FlacDecoder::parseFlacFirstPacket(uint8_t* inbuf, int16_t nBytes) { // 4
         ret = idx + 4;
     } else {
         if (m_isOGG && m_granulePosition == 0) {
-            // FLAC_LOG_INFO("FLAC_OGG_PAGEHEADER found");
+            // AUDIO_LOG_INFO("FLAC_OGG_PAGEHEADER found");
             return FLAC_OGG_PAGEHEADER;
         }
-        FLAC_LOG_ERROR("Flac signature \"fLaC\" not found");
+        AUDIO_LOG_ERROR("Flac signature \"fLaC\" not found");
         ret = FLAC_ERR;
     }
     return ret;
@@ -545,12 +545,12 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
     }
 
     mdBlockHeader = *(inbuf + pos);
-    m_f_lastMetaDataBlock = mdBlockHeader & 0b10000000; // FLAC_LOG_INFO("lastMdBlockFlag {}", m_f_lastMetaDataBlock);
-    blockType = mdBlockHeader & 0b01111111;             // FLAC_LOG_INFO("blockType {}", blockType);
+    m_f_lastMetaDataBlock = mdBlockHeader & 0b10000000; // AUDIO_LOG_INFO("lastMdBlockFlag {}", m_f_lastMetaDataBlock);
+    blockType = mdBlockHeader & 0b01111111;             // AUDIO_LOG_INFO("blockType {}", blockType);
 
     blockLength = *(inbuf + pos + 1) << 16;
     blockLength += *(inbuf + pos + 2) << 8;
-    blockLength += *(inbuf + pos + 3); // FLAC_LOG_INFO("blockLength {}", blockLength);
+    blockLength += *(inbuf + pos + 3); // AUDIO_LOG_INFO("blockLength {}", blockLength);
     nBytes -= 4;
     pos += 4;
 
@@ -561,13 +561,13 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
             minBlocksize += *(inbuf + pos + 1);
             maxBlocksize += *(inbuf + pos + 2) << 8;
             maxBlocksize += *(inbuf + pos + 3);
-            // FLAC_LOG_INFO("minBlocksize {}", minBlocksize);
-            // FLAC_LOG_INFO("maxBlocksize {}", maxBlocksize);
+            // AUDIO_LOG_INFO("minBlocksize {}", minBlocksize);
+            // AUDIO_LOG_INFO("maxBlocksize {}", maxBlocksize);
             FLACMetadataBlock->minblocksize = minBlocksize;
             FLACMetadataBlock->maxblocksize = maxBlocksize;
 
             if (maxBlocksize > m_maxBlocksize) {
-                FLAC_LOG_ERROR("s_blocksize is too big: {} bytes, max block size: {}", maxBlocksize, m_maxBlocksize);
+                AUDIO_LOG_ERROR("s_blocksize is too big: {} bytes, max block size: {}", maxBlocksize, m_maxBlocksize);
                 return FLAC_ERR;
             }
 
@@ -577,35 +577,35 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
             maxFrameSize = *(inbuf + pos + 7) << 16;
             maxFrameSize += *(inbuf + pos + 8) << 8;
             maxFrameSize += *(inbuf + pos + 9);
-            // FLAC_LOG_INFO("minFrameSize {}", minFrameSize);
-            // FLAC_LOG_INFO("maxFrameSize {}", maxFrameSize);
+            // AUDIO_LOG_INFO("minFrameSize {}", minFrameSize);
+            // AUDIO_LOG_INFO("maxFrameSize {}", maxFrameSize);
             FLACMetadataBlock->minframesize = minFrameSize;
             FLACMetadataBlock->maxframesize = maxFrameSize;
 
             sampleRate = *(inbuf + pos + 10) << 12;
             sampleRate += *(inbuf + pos + 11) << 4;
             sampleRate += (*(inbuf + pos + 12) & 0xF0) >> 4;
-            // FLAC_LOG_INFO("sampleRate {}", sampleRate);
+            // AUDIO_LOG_INFO("sampleRate {}", sampleRate);
             FLACMetadataBlock->sampleRate = sampleRate;
             nrOfChannels = ((*(inbuf + pos + 12) & 0x0E) >> 1) + 1;
-            // FLAC_LOG_INFO("nrOfChannels {}", nrOfChannels);
+            // AUDIO_LOG_INFO("nrOfChannels {}", nrOfChannels);
             FLACMetadataBlock->numChannels = nrOfChannels;
             bitsPerSample = (*(inbuf + pos + 12) & 0x01) << 4;
             bitsPerSample += ((*(inbuf + pos + 13) & 0xF0) >> 4) + 1;
             FLACMetadataBlock->bitsPerSample = bitsPerSample;
-            // FLAC_LOG_INFO("bitsPerSample {}", bitsPerSample);
+            // AUDIO_LOG_INFO("bitsPerSample {}", bitsPerSample);
             totalSamplesInStream = (uint64_t)(*(inbuf + pos + 13) & 0x0F) << 32;
             totalSamplesInStream += (uint64_t)(*(inbuf + pos + 14)) << 24;
             totalSamplesInStream += (uint64_t)(*(inbuf + pos + 15)) << 16;
             totalSamplesInStream += (uint64_t)(*(inbuf + pos + 16)) << 8;
             totalSamplesInStream += (uint64_t)(*(inbuf + pos + 17));
-            // FLAC_LOG_INFO("totalSamplesInStream {}", totalSamplesInStream);
+            // AUDIO_LOG_INFO("totalSamplesInStream {}", totalSamplesInStream);
             FLACMetadataBlock->totalSamples = totalSamplesInStream;
 
-            // FLAC_LOG_INFO("nBytes {}, blockLength {}", nBytes, blockLength);
+            // AUDIO_LOG_INFO("nBytes {}, blockLength {}", nBytes, blockLength);
 
             if (blockLength != 34 || nBytes < 34) {
-                FLAC_LOG_ERROR("Invalid STREAMINFO block length: {}", blockLength);
+                AUDIO_LOG_ERROR("Invalid STREAMINFO block length: {}", blockLength);
                 return FLAC_ERR;
             }
 
@@ -615,7 +615,7 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
 
         case padding: { // PADDING
             if (blockLength > (uint32_t)nBytes) {
-                FLAC_LOG_ERROR("Flac invalid PADDING block length: {}", blockLength);
+                AUDIO_LOG_ERROR("Flac invalid PADDING block length: {}", blockLength);
                 return FLAC_ERR;
             }
             // Skip complete padding block
@@ -629,11 +629,11 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
             const uint32_t vorbisBlockEnd = (uint32_t)pos + (uint32_t)blockLength;
             vendorLength = readLE32(inbuf + pos);
             if (vendorLength > FLAC_MAX_VORBIS_VENDOR_LENGTH) {
-                FLAC_LOG_ERROR("Flac Vorbis vendor string too long: {} bytes, max: {}", vendorLength, FLAC_MAX_VORBIS_VENDOR_LENGTH);
+                AUDIO_LOG_ERROR("Flac Vorbis vendor string too long: {} bytes, max: {}", vendorLength, FLAC_MAX_VORBIS_VENDOR_LENGTH);
                 return FLAC_ERR;
             }
             if (vendorLength > (uint32_t)blockLength - 8) {
-                FLAC_LOG_ERROR("Flac invalid Vorbis vendor string length: {}, block length: {}", vendorLength, blockLength);
+                AUDIO_LOG_ERROR("Flac invalid Vorbis vendor string length: {}, block length: {}", vendorLength, blockLength);
                 return FLAC_ERR;
             }
 
@@ -643,7 +643,7 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
             }
             m_flacVendorString.clear();
             m_flacVendorString.copy_from((char*)inbuf + pos + 4, vendorLength);
-            // FLAC_LOG_VERBOSE("Vendor: {}", m_flacVendorString.c_get());
+            // AUDIO_LOG_VERBOSE("Vendor: {}", m_flacVendorString.c_get());
 
             pos += 4 + vendorLength;
             userCommentListLength = readLE32(inbuf + pos);
@@ -652,17 +652,17 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
             commemtStringLength = 0;
             for (uint32_t i = 0; i < userCommentListLength; i++) {
                 if ((uint32_t)pos + 4 > vorbisBlockEnd) {
-                    FLAC_LOG_ERROR("Flac invalid Vorbis comment list length: {}", userCommentListLength);
+                    AUDIO_LOG_ERROR("Flac invalid Vorbis comment list length: {}", userCommentListLength);
                     return FLAC_ERR;
                 }
 
                 commemtStringLength = readLE32(inbuf + pos);
                 if (commemtStringLength > FLAC_MAX_VORBIS_COMMENT_ENTRY_LENGTH) {
-                    FLAC_LOG_ERROR("Flac Vorbis comment string too long: {} bytes, max: {}", commemtStringLength, FLAC_MAX_VORBIS_COMMENT_ENTRY_LENGTH);
+                    AUDIO_LOG_ERROR("Flac Vorbis comment string too long: {} bytes, max: {}", commemtStringLength, FLAC_MAX_VORBIS_COMMENT_ENTRY_LENGTH);
                     return FLAC_ERR;
                 }
                 if (commemtStringLength > vorbisBlockEnd - ((uint32_t)pos + 4)) {
-                    FLAC_LOG_ERROR("Flac invalid Vorbis comment string length: {}", commemtStringLength);
+                    AUDIO_LOG_ERROR("Flac invalid Vorbis comment string length: {}", commemtStringLength);
                     return FLAC_ERR;
                 }
 
@@ -671,52 +671,52 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
                 if (isVorbisField(comment, commemtStringLength, "TITLE", "title", 6)) {
                     assignVorbisValue(vb[0], comment, commemtStringLength, 6);
                     audio.info(audio, Audio::evt_id3data, "Title: {}", vb[0].c_get());
-                    // FLAC_LOG_VERBOSE("TITLE: {}", vb[0].c_get());
+                    // AUDIO_LOG_VERBOSE("TITLE: {}", vb[0].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "ARTIST", "artist", 7)) {
                     assignVorbisValue(vb[1], comment, commemtStringLength, 7);
                     audio.info(audio, Audio::evt_id3data, "Artist: {}", vb[1].c_get());
-                    // FLAC_LOG_VERBOSE("ARTIST: {}", vb[1].c_get());
+                    // AUDIO_LOG_VERBOSE("ARTIST: {}", vb[1].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "GENRE", "genre", 6)) {
                     assignVorbisValue(vb[2], comment, commemtStringLength, 6);
                     audio.info(audio, Audio::evt_id3data, "Genre: {}", vb[2].c_get());
-                    FLAC_LOG_VERBOSE("GENRE: {}", vb[2].c_get());
+                    AUDIO_LOG_VERBOSE("GENRE: {}", vb[2].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "ALBUM", "album", 6)) {
                     assignVorbisValue(vb[3], comment, commemtStringLength, 6);
                     audio.info(audio, Audio::evt_id3data, "Album: {}", vb[3].c_get());
-                    FLAC_LOG_VERBOSE("ALBUM: {}", vb[3].c_get());
+                    AUDIO_LOG_VERBOSE("ALBUM: {}", vb[3].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "COMMENT", "comment", 8)) {
                     assignVorbisValue(vb[4], comment, commemtStringLength, 8);
                     audio.info(audio, Audio::evt_id3data, "Comments: {}", vb[4].c_get());
-                    FLAC_LOG_VERBOSE("COMMENT: {}", vb[4].c_get());
+                    AUDIO_LOG_VERBOSE("COMMENT: {}", vb[4].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "DATE", "date", 5)) {
                     assignVorbisValue(vb[5], comment, commemtStringLength, 5);
                     audio.info(audio, Audio::evt_id3data, "Date: {}", vb[5].c_get());
-                    FLAC_LOG_VERBOSE("DATE: {}", vb[5].c_get());
+                    AUDIO_LOG_VERBOSE("DATE: {}", vb[5].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "TRACKNUMBER", "tracknumber", 12)) {
                     assignVorbisValue(vb[6], comment, commemtStringLength, 12);
                     audio.info(audio, Audio::evt_id3data, "Track number/Position in set: {}", vb[6].c_get());
-                    FLAC_LOG_VERBOSE("TRACKNUMBER: {}", vb[6].c_get());
+                    AUDIO_LOG_VERBOSE("TRACKNUMBER: {}", vb[6].c_get());
                 }
                 if (isVorbisField(comment, commemtStringLength, "METADATA_BLOCK_PICTURE", "metadata_block_picture", 23)) {
                     if (commemtStringLength < 23) {
-                        FLAC_LOG_ERROR("Flac invalid METADATA_BLOCK_PICTURE length: {}", commemtStringLength);
+                        AUDIO_LOG_ERROR("Flac invalid METADATA_BLOCK_PICTURE length: {}", commemtStringLength);
                         return FLAC_ERR;
                     }
-                    FLAC_LOG_VERBOSE("METADATA_BLOCK_PICTURE found, commemtStringLength {}", commemtStringLength);
+                    AUDIO_LOG_VERBOSE("METADATA_BLOCK_PICTURE found, commemtStringLength {}", commemtStringLength);
                     m_flacBlockPicLen = commemtStringLength - 23;
                     m_flacBlockPicPos = m_flacCurrentFilePos + pos + 4 + 23;
                     m_flacBlockPicLenUntilFrameEnd = 0;
                     if ((uint32_t)nBytes > (uint32_t)pos + 23) m_flacBlockPicLenUntilFrameEnd = (uint32_t)nBytes - ((uint32_t)pos + 23);
                     if (m_flacBlockPicLen < m_flacBlockPicLenUntilFrameEnd) m_flacBlockPicLenUntilFrameEnd = m_flacBlockPicLen;
                     m_flacRemainBlockPicLen = m_flacBlockPicLen - m_flacBlockPicLenUntilFrameEnd;
-                    // FLAC_LOG_INFO("s_flacBlockPicPos {}, m_flacBlockPicLen {}", m_flacBlockPicPos, m_flacBlockPicLen);
-                    // FLAC_LOG_INFO("s_flacBlockPicLenUntilFrameEnd {}, m_flacRemainBlockPicLen {}", m_flacBlockPicLenUntilFrameEnd, m_flacRemainBlockPicLen);
+                    // AUDIO_LOG_INFO("s_flacBlockPicPos {}, m_flacBlockPicLen {}", m_flacBlockPicPos, m_flacBlockPicLen);
+                    // AUDIO_LOG_INFO("s_flacBlockPicLenUntilFrameEnd {}, m_flacRemainBlockPicLen {}", m_flacBlockPicLenUntilFrameEnd, m_flacRemainBlockPicLen);
                     if (m_flacRemainBlockPicLen <= 0) m_f_lastMetaDataBlock = true; // exeption:: goto audiopage after commemt if lastMetaDataFlag is not set
                     if (m_flacBlockPicLen) {
                         m_flacBlockPicItem.push_back(m_flacBlockPicPos);
@@ -724,7 +724,7 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
                     }
                 }
                 pos += 4 + commemtStringLength;
-                FLAC_LOG_VERBOSE("nBytes {}, pos {}, commemtStringLength {}", nBytes, pos, commemtStringLength);
+                AUDIO_LOG_VERBOSE("nBytes {}, pos {}, commemtStringLength {}", nBytes, pos, commemtStringLength);
             }
             if (vb[1].valid() && vb[0].valid()) { // artist and title
                 m_flacStreamTitle.assign(vb[1].c_get());
@@ -753,7 +753,7 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
         case seekTable:
         case cueSheet: {
             if (blockLength > nBytes) {
-                FLAC_LOG_ERROR("Metadata block {} too large: {} bytes available, {} required", blockType, nBytes, blockLength);
+                AUDIO_LOG_ERROR("Metadata block {} too large: {} bytes available, {} required", blockType, nBytes, blockLength);
                 return FLAC_ERR;
             }
 
@@ -765,7 +765,7 @@ int32_t FlacDecoder::parseMetaDataBlockHeader(uint8_t* inbuf, int32_t nBytes) {
         }
         default: {
             if (blockLength > (uint32_t)nBytes) {
-                FLAC_LOG_ERROR("Invalid metadata block type {}, length {}", blockType, blockLength);
+                AUDIO_LOG_ERROR("Invalid metadata block type {}, length {}", blockType, blockLength);
                 return FLAC_ERR;
             }
 
@@ -795,7 +795,7 @@ int32_t FlacDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf)
     } else {
         ret = decodeOgg(inbuf, bytesLeft, outbuf);
     }
-    if (ret == FLAC_STOP) FLAC_LOG_ERROR("stop");
+    if (ret == FLAC_STOP) AUDIO_LOG_ERROR("stop");
     return ret;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -815,7 +815,7 @@ int32_t FlacDecoder::decodeContinuedBuffer(int32_t* outbuf) {
 
     if (m_continued.remaining < 0) { m_continued.remaining = 0; }
 
-    FLAC_LOG_INFO("filled {}, consumed {}", m_continued.remaining, consumed);
+    AUDIO_LOG_INFO("filled {}, consumed {}", m_continued.remaining, consumed);
 
     return ret;
 }
@@ -841,7 +841,7 @@ int32_t FlacDecoder::decodePendingSegment(uint8_t* inbuf, int32_t* bytesLeft, in
 int32_t FlacDecoder::appendContinuedOggSegment(uint8_t* inbuf, int32_t* bytesLeft, uint32_t segmentLength) {
     m_continued.waitingForContinuation = false;
     if (m_continued.remaining + segmentLength > UINT16_MAX + 1) {
-        FLAC_LOG_ERROR("Continued packet exceeds buffer size");
+        AUDIO_LOG_ERROR("Continued packet exceeds buffer size");
         m_continued.remaining = 0;
         return FLAC_ERR;
     }
@@ -849,7 +849,7 @@ int32_t FlacDecoder::appendContinuedOggSegment(uint8_t* inbuf, int32_t* bytesLef
     *bytesLeft -= segmentLength;
     m_continued.remaining += segmentLength;
 
-    FLAC_LOG_INFO("buffer filled 2 {}", m_continued.remaining);
+    AUDIO_LOG_INFO("buffer filled 2 {}", m_continued.remaining);
     m_continued.readOffset = 0;
     return FLAC_CONTINUE;
 }
@@ -859,7 +859,7 @@ int32_t FlacDecoder::startContinuedOggSegment(uint8_t* inbuf, int32_t* bytesLeft
     m_continued.remaining = segmentLength;
     *bytesLeft -= segmentLength;
     m_continued.waitingForContinuation = true;
-    FLAC_LOG_INFO("buffer filled 1 {}", m_continued.remaining);
+    AUDIO_LOG_INFO("buffer filled 1 {}", m_continued.remaining);
     return FLAC_CONTINUE;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -872,7 +872,7 @@ int32_t FlacDecoder::decodeOgg(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outb
     if (m_nBytes > 0) { return decodePendingSegment(inbuf, bytesLeft, outbuf); }                                    // regular audio
 
     if (m_nBytes < 0) {
-        FLAC_LOG_ERROR("Flac decoder asynchronous");
+        AUDIO_LOG_ERROR("Flac decoder asynchronous");
         return FLAC_ERR;
     }
 
@@ -1018,7 +1018,7 @@ int8_t FlacDecoder::decodeNative(uint8_t* inbuf, int32_t* bytesLeft, int32_t* ou
                     outbuf[i * 2] = (val);
                     outbuf[i * 2 + 1] = (val);
                 }
-                if (i * 2 + 1 > m_outBuffSize) FLAC_LOG_ERROR("output buffer word capacity > outBuffSize");
+                if (i * 2 + 1 > m_outBuffSize) AUDIO_LOG_ERROR("output buffer word capacity > outBuffSize");
             }
         }
 
@@ -1044,7 +1044,7 @@ int8_t FlacDecoder::decodeNative(uint8_t* inbuf, int32_t* bytesLeft, int32_t* ou
                     outbuf[i * 2] = l;
                     outbuf[i * 2 + 1] = r;
                 }
-                if (i * 2 + 1 > m_outBuffSize) FLAC_LOG_ERROR("output buffer word capacity > outBuffSize");
+                if (i * 2 + 1 > m_outBuffSize) AUDIO_LOG_ERROR("output buffer word capacity > outBuffSize");
             }
         }
 
@@ -1054,7 +1054,7 @@ int8_t FlacDecoder::decodeNative(uint8_t* inbuf, int32_t* bytesLeft, int32_t* ou
             sbl = 0;
             m_flacBitrate = FLACMetadataBlock->sampleRate * FLACMetadataBlock->bitsPerSample * FLACMetadataBlock->numChannels;
             m_flacBitrate /= m_flacCompressionRatio;
-            //      FLAC_LOG_INFO("s_flacBitrate {}, m_flacCompressionRatio {}, FLACMetadataBlock->sampleRate {} ", m_flacBitrate, m_flacCompressionRatio, FLACMetadataBlock->sampleRate);
+            //      AUDIO_LOG_INFO("s_flacBitrate {}, m_flacCompressionRatio {}, FLACMetadataBlock->sampleRate {} ", m_flacBitrate, m_flacCompressionRatio, FLACMetadataBlock->sampleRate);
         }
 
         if (m_offset != m_numOfOutSamples) return GIVE_NEXT_LOOP;
@@ -1065,7 +1065,7 @@ int8_t FlacDecoder::decodeNative(uint8_t* inbuf, int32_t* bytesLeft, int32_t* ou
     alignToByte();
     readUint(16, bytesLeft);
     //    m_flacCompressionRatio = (float)m_bytesDecoded / (float)s_numOfOutSamples * FLACMetadataBlock->numChannels * (16/8);
-    //    FLAC_LOG_INFO("s_flacCompressionRatio {}", m_flacCompressionRatio);
+    //    AUDIO_LOG_INFO("s_flacCompressionRatio {}", m_flacCompressionRatio);
     m_flacStatus = DECODE_FRAME;
     return FLAC_NONE;
 }
@@ -1078,12 +1078,12 @@ int8_t FlacDecoder::decodeFrame(uint8_t* inbuf, int32_t* bytesLeft) {
     }
     if (inbuf[0] != 0xFF || inbuf[1] != 0xF8) {
         if (m_f_first_flac_frame && m_f_oggContinuedPage) { // these are the remains of a previous FLAC frame that was interrupted by OGG. We continue with the next segment,
-            // FLAC_LOG_WARN("need next segment");
+            // AUDIO_LOG_WARN("need next segment");
             m_f_first_flac_frame = false;
             *bytesLeft -= m_segmLength;
             return FLAC_NONE;
         }
-        FLAC_LOG_ERROR("Sync 0xFFF8 not found");
+        AUDIO_LOG_ERROR("Sync 0xFFF8 not found");
         return FLAC_ERR;
     }
 
@@ -1104,26 +1104,26 @@ int8_t FlacDecoder::decodeFrame(uint8_t* inbuf, int32_t* bytesLeft) {
     }
 
     if (FLACMetadataBlock->numChannels < 1) {
-        FLAC_LOG_ERROR("Flac unknown channel assignment, ch: {}", FLACMetadataBlock->numChannels);
+        AUDIO_LOG_ERROR("Flac unknown channel assignment, ch: {}", FLACMetadataBlock->numChannels);
         return FLAC_STOP;
     }
     if (FLACMetadataBlock->numChannels > FLAC_MAX_CHANNELS) {
-        FLAC_LOG_ERROR("Flac unsupported channel count: {}, max: {}, at pos {}", FLACMetadataBlock->numChannels, FLAC_MAX_CHANNELS, m_flacCurrentFilePos);
+        AUDIO_LOG_ERROR("Flac unsupported channel count: {}, max: {}, at pos {}", FLACMetadataBlock->numChannels, FLAC_MAX_CHANNELS, m_flacCurrentFilePos);
         return FLAC_STOP;
     }
     if (FLACFrameHeader->chanAsgn <= 7) {
         uint8_t frameChannels = FLACFrameHeader->chanAsgn + 1;
         if (frameChannels != FLACMetadataBlock->numChannels) {
-            FLAC_LOG_ERROR("Flac channel assignment mismatch, assignment: {}, channels: {}", FLACFrameHeader->chanAsgn, FLACMetadataBlock->numChannels);
+            AUDIO_LOG_ERROR("Flac channel assignment mismatch, assignment: {}, channels: {}", FLACFrameHeader->chanAsgn, FLACMetadataBlock->numChannels);
             return FLAC_ERR;
         }
     } else if (FLACFrameHeader->chanAsgn <= 10) {
         if (FLACMetadataBlock->numChannels != 2) {
-            FLAC_LOG_ERROR("Flac stereo channel assignment requires 2 channels, assignment: {}, channels: {}", FLACFrameHeader->chanAsgn, FLACMetadataBlock->numChannels);
+            AUDIO_LOG_ERROR("Flac stereo channel assignment requires 2 channels, assignment: {}, channels: {}", FLACFrameHeader->chanAsgn, FLACMetadataBlock->numChannels);
             return FLAC_ERR;
         }
     } else {
-        FLAC_LOG_ERROR("Flac reserved channel assignment, {}", FLACFrameHeader->chanAsgn);
+        AUDIO_LOG_ERROR("Flac reserved channel assignment, {}", FLACFrameHeader->chanAsgn);
         return FLAC_ERR;
     }
     if (!FLACMetadataBlock->bitsPerSample) {
@@ -1134,11 +1134,11 @@ int8_t FlacDecoder::decodeFrame(uint8_t* inbuf, int32_t* bytesLeft) {
         if (FLACFrameHeader->sampleSizeCode == 6) FLACMetadataBlock->bitsPerSample = 24;
     }
     if (FLACMetadataBlock->bitsPerSample == 12 || FLACMetadataBlock->bitsPerSample == 20) {
-        FLAC_LOG_ERROR("Flac, bits per sample must be 8, 16 or 24, is: {}", FLACMetadataBlock->bitsPerSample);
+        AUDIO_LOG_ERROR("Flac, bits per sample must be 8, 16 or 24, is: {}", FLACMetadataBlock->bitsPerSample);
         return FLAC_STOP;
     }
     if (FLACMetadataBlock->bitsPerSample < 8) {
-        FLAC_LOG_ERROR("Flac, bits per sample <8, bps: {}", FLACMetadataBlock->bitsPerSample);
+        AUDIO_LOG_ERROR("Flac, bits per sample <8, bps: {}", FLACMetadataBlock->bitsPerSample);
         return FLAC_STOP;
     }
     if (!FLACMetadataBlock->sampleRate) {
@@ -1180,11 +1180,11 @@ int8_t FlacDecoder::decodeFrame(uint8_t* inbuf, int32_t* bytesLeft) {
     else if (8 <= FLACFrameHeader->blockSizeCode && FLACFrameHeader->blockSizeCode <= 15)
         decodedBlockSize = 256U << (FLACFrameHeader->blockSizeCode - 8);
     else {
-        FLAC_LOG_ERROR("Flac, reserved blocksize unsupported, block size code: {}", FLACFrameHeader->blockSizeCode);
+        AUDIO_LOG_ERROR("Flac, reserved blocksize unsupported, block size code: {}", FLACFrameHeader->blockSizeCode);
         return FLAC_ERR;
     }
     if (decodedBlockSize == 0 || decodedBlockSize > FLAC_MAX_BLOCKSIZE) {
-        FLAC_LOG_ERROR("Flac block size too large: {} samples, max: {}", decodedBlockSize, FLAC_MAX_BLOCKSIZE);
+        AUDIO_LOG_ERROR("Flac block size too large: {} samples, max: {}", decodedBlockSize, FLAC_MAX_BLOCKSIZE);
         return FLAC_ERR;
     }
     m_numOfOutSamples = decodedBlockSize;
@@ -1198,7 +1198,7 @@ int8_t FlacDecoder::decodeFrame(uint8_t* inbuf, int32_t* bytesLeft) {
     for (int32_t i = 0; i < neededChannels; i++) {
         if (m_samplesBuffer[i].size() == m_numOfOutSamples) continue;
         if (!m_samplesBuffer[i].calloc_array(m_numOfOutSamples, "m_samplesBuffer") || !m_samplesBuffer[i].valid()) {
-            FLAC_LOG_ERROR("not enough memory to allocate flacdecoder buffer {}, samples: {}", i, m_numOfOutSamples);
+            AUDIO_LOG_ERROR("not enough memory to allocate flacdecoder buffer {}, samples: {}", i, m_numOfOutSamples);
             m_samplesBuffer[i].reset();
             m_valid = false;
             return FLAC_ERR;
@@ -1268,7 +1268,7 @@ int8_t FlacDecoder::decodeSubframes(int32_t* bytesLeft) {
         for (int32_t ch = 0; ch < FLACMetadataBlock->numChannels; ch++) decodeSubframe(FLACMetadataBlock->bitsPerSample, ch, bytesLeft);
     } else if (8 <= FLACFrameHeader->chanAsgn && FLACFrameHeader->chanAsgn <= 10) {
         if (FLACMetadataBlock->numChannels != 2) {
-            FLAC_LOG_ERROR("Flac stereo channel assignment requires 2 channels, assignment: {}, channels: {}", FLACFrameHeader->chanAsgn, FLACMetadataBlock->numChannels);
+            AUDIO_LOG_ERROR("Flac stereo channel assignment requires 2 channels, assignment: {}, channels: {}", FLACFrameHeader->chanAsgn, FLACMetadataBlock->numChannels);
             return FLAC_ERR;
         }
         decodeSubframe(FLACMetadataBlock->bitsPerSample + (FLACFrameHeader->chanAsgn == 9 ? 1 : 0), 0, bytesLeft);
@@ -1299,7 +1299,7 @@ int8_t FlacDecoder::decodeSubframes(int32_t* bytesLeft) {
             default: break;
         }
     } else {
-        FLAC_LOG_ERROR("Flac reserved channel assignment, {}", FLACFrameHeader->chanAsgn);
+        AUDIO_LOG_ERROR("Flac reserved channel assignment, {}", FLACFrameHeader->chanAsgn);
         return FLAC_ERR;
     }
     return FLAC_NONE;
@@ -1337,7 +1337,7 @@ int8_t FlacDecoder::decodeSubframe(uint8_t sampleDepth, uint8_t ch, int32_t* byt
         ret = decodeLinearPredictiveCodingSubframe(type - 31, sampleDepth, ch, bytesLeft); // SUBFRAME_LPC
         if (ret) return ret;
     } else {
-        FLAC_LOG_ERROR("Flac unimplemented reserved subtype: {}", type);
+        AUDIO_LOG_ERROR("Flac unimplemented reserved subtype: {}", type);
         return FLAC_ERR;
     }
     if (shift > 0) {
@@ -1372,7 +1372,7 @@ int8_t FlacDecoder::decodeFixedPredictionSubframe(uint8_t predOrder, uint8_t sam
         coefs.push_back(-1);
     }
     if (predOrder > 4) {
-        FLAC_LOG_ERROR("Flac preorder too big: {}", predOrder);
+        AUDIO_LOG_ERROR("Flac preorder too big: {}", predOrder);
         return FLAC_ERR;
     } // Error: preorder > 4"
     //    restoreLinearPrediction(ch, 0);
@@ -1400,7 +1400,7 @@ int8_t FlacDecoder::decodeLinearPredictiveCodingSubframe(int32_t lpcOrder, int32
 int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLeft) {
     int32_t method = readUint(2, bytesLeft);
     if (method >= 2) {
-        FLAC_LOG_ERROR("Flac reserved residual coding, method: {}", method);
+        AUDIO_LOG_ERROR("Flac reserved residual coding, method: {}", method);
         return FLAC_ERR;
     }
 
@@ -1410,7 +1410,7 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
     const int32_t numPartitions = 1 << partitionOrder;
 
     if (m_numOfOutSamples % numPartitions != 0) {
-        FLAC_LOG_ERROR("Flac, wrong rice partition number");
+        AUDIO_LOG_ERROR("Flac, wrong rice partition number");
         return FLAC_ERR;
     }
 
@@ -1511,7 +1511,7 @@ int8_t FlacDecoder::decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLe
     }
 
     if (m_f_bitReaderError) {
-        FLAC_LOG_ERROR("Flac bitreader underflow");
+        AUDIO_LOG_ERROR("Flac bitreader underflow");
         return FLAC_ERR;
     }
     return FLAC_NONE;
@@ -1541,7 +1541,7 @@ void FlacDecoder::restoreLinearPrediction(uint8_t ch, uint8_t shift, uint8_t sam
         for (int32_t i = order; i < m_numOfOutSamples; i++) {
             const int64_t* p = buf + i - 1;
             int64_t        sum = 0;
-            for (int32_t j = 0; j < order; j++) { sum += (int64_t)(int32_t)p[-j] * (int64_t)c[j]; }   // The samples fit into an int32 -> 32×32×64 multiplication (mull+mulsh)
+            for (int32_t j = 0; j < order; j++) { sum += (int64_t)(int32_t)p[-j] * (int64_t)c[j]; } // The samples fit into an int32 -> 32×32×64 multiplication (mull+mulsh)
             buf[i] += (sum >> shift);
         }
     }

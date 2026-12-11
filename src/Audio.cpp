@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1p                                                                                                                         ";
-/*  Updated on: Dec 08, 2026
+    Version 4.0.1q                                                                                                                         ";
+/*  Updated on: Dec 11, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -17,6 +17,7 @@ char audioI2SVers[] = "\
 
 #include "Audio.h"
 #include "aac_decoder/aac_decoder.h"
+#include "common/base64.hpp"
 #include "flac_decoder/flac_decoder.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -24,7 +25,6 @@ char audioI2SVers[] = "\
 #include "opus_decoder/opus_decoder.h"
 #include "vorbis_decoder/vorbis_decoder.h"
 #include "wav_decoder/wav_decoder.h"
-#include "common/base64.hpp"
 
 // constants
 constexpr size_t m_frameSizeWav = 4096;
@@ -793,11 +793,10 @@ bool Audio::connecttoFS(const char* base_path, const char* path, int32_t fileSta
     info(*this, Audio::evt_info, "Reading file: \"{}\"", c_path.get());
     m_audiofile = fs.open(c_path.get());
 #else
-    if(!m_audiofile.open(base_path, c_path.c_get())){
+    if (!m_audiofile.open(base_path, c_path.c_get())) {
         AUDIO_LOG_WARN("file not found: {}", c_path.get());
         goto exit;
-    }
-    else{
+    } else {
         info(*this, Audio::evt_info, "Reading file: \"{}\"", c_path.get());
     }
 #endif
@@ -4131,7 +4130,7 @@ void Audio::processLocalFile() {
             readID3V1Tag();
         }
     exit:
-        ps_ptr<char> afn;                                // audio file name
+        ps_ptr<char> afn;                                       // audio file name
         if (m_audiofile) afn.assignf("{}", m_audiofile.name()); // store temporary the name
         m_audioCurrentTime = 0;
         m_resumeFilePos = -1;

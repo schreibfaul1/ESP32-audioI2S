@@ -12,11 +12,12 @@ BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DA
 LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ********************************************************************************************************************************************************************************************************/
 
+#include "silk.h"
+#include "../Audio.h"
 #include "opus_decoder.h"
 #include "range_decoder.h"
-#include "silk.h"
 
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool SilkDecoder::init() {
     m_resampler_state.alloc_array(DECODER_NUM_CHANNELS);
     m_channel_state.alloc_array(DECODER_NUM_CHANNELS);
@@ -419,7 +420,7 @@ void SilkDecoder::silk_decode_indices(uint8_t n, int32_t FrameIndex, /* I    Fra
     /***************/
     m_channel_state[n].indices.Seed = (int8_t)rd.dec_icdf(silk_uniform4_iCDF, 8);
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void SilkDecoder::silk_decode_parameters(uint8_t n, int32_t condCoding) {
     int32_t       i, k, Ix;
     int16_t       pNLSF_Q15[MAX_LPC_ORDER], pNLSF0_Q15[MAX_LPC_ORDER];
@@ -569,7 +570,7 @@ void SilkDecoder::silk_decode_pulses(int16_t       pulses[],        /* O    Exci
     /****************************************/
     silk_decode_signs(pulses, frame_length, signalType, quantOffsetType, sum_pulses.get());
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* Set decoder sampling rate (Decoder state pointer , Sampling frequency (kHz) , API Sampling frequency (Hz))*/
 int32_t SilkDecoder::silk_decoder_set_fs(uint8_t n, int32_t fs_kHz, int32_t fs_API_Hz) {
     int32_t frame_length, ret = 0;
@@ -640,7 +641,7 @@ int32_t SilkDecoder::silk_decoder_set_fs(uint8_t n, int32_t fs_kHz, int32_t fs_A
 
     return ret;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* Encode quantization indices of excitation */
 int32_t SilkDecoder::combine_and_check(                            /* return ok                           */
                                        int32_t*       pulses_comb, /* O                                   */
@@ -658,7 +659,7 @@ int32_t SilkDecoder::combine_and_check(                            /* return ok 
 
     return 0;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void SilkDecoder::silk_quant_LTP_gains(int16_t       B_Q14[MAX_NB_SUBFR * LTP_ORDER],              /* O    Quantized LTP gains             */
                                        int8_t        cbk_index[MAX_NB_SUBFR],                      /* O    Codebook Index                  */
                                        int8_t*       periodicity_index,                            /* O    Periodicity Index               */
@@ -762,7 +763,7 @@ void SilkDecoder::decode_split(int16_t*       p_child1,   /* O    pulse amplitud
         p_child2[0] = 0;
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* Shell decoder, operates on one shell code frame of 16 pulses */
 void SilkDecoder::silk_shell_decoder(int16_t*      pulses0, /* O    data: nonnegative pulse amplitudes          */
                                      const int32_t pulses4  /* I    number of pulses per pulse-subframe         */
@@ -859,7 +860,7 @@ void SilkDecoder::silk_LP_interpolate_filter_taps(int32_t B_Q28[TRANSITION_NB], 
         memcpy(A_Q28, silk_Transition_LP_A_Q28[TRANSITION_INT_NUM - 1], TRANSITION_NA * sizeof(int32_t));
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 /* Low-pass filter with variable cutoff frequency based on  */
 /* piece-wise linear interpolation between elliptic filters */
@@ -899,7 +900,7 @@ void SilkDecoder::silk_LP_variable_cutoff(silk_LP_state_t* psLP,        /* I/O  
         silk_biquad_alt_stride1(frame, B_Q28, A_Q28, psLP->In_LP_State, frame, frame_length);
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* Generates excitation for CNG LPC synthesis */
 void SilkDecoder::silk_CNG_exc(int32_t  exc_Q14[],     /* O    CNG excitation signal Q10                   */
                                int32_t  exc_buf_Q14[], /* I    Random samples buffer Q10                   */
@@ -922,7 +923,7 @@ void SilkDecoder::silk_CNG_exc(int32_t  exc_Q14[],     /* O    CNG excitation si
     }
     *rand_seed = seed;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void SilkDecoder::silk_CNG_Reset(uint8_t n) {
     int32_t i, NLSF_step_Q15, NLSF_acc_Q15;
 
@@ -935,7 +936,7 @@ void SilkDecoder::silk_CNG_Reset(uint8_t n) {
     m_channel_state[n].sCNG.CNG_smth_Gain_Q16 = 0;
     m_channel_state[n].sCNG.rand_seed = 3176576;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 /* Updates CNG estimate, and applies the CNG when packet was lost   */
 void SilkDecoder::silk_CNG(uint8_t n, int16_t frame[], int32_t length) {
@@ -1033,7 +1034,7 @@ void SilkDecoder::silk_CNG(uint8_t n, int16_t frame[], int32_t length) {
         memset(psCNG->CNG_synth_state, 0, m_channel_state[n].LPC_order * sizeof(int32_t));
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 /* Decodes signs of excitation */
 void SilkDecoder::silk_decode_signs(int16_t       pulses[],                       /* I/O  pulse signal                                */
@@ -1067,7 +1068,7 @@ void SilkDecoder::silk_decode_signs(int16_t       pulses[],                     
         q_ptr += SHELL_CODEC_FRAME_LENGTH;
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void SilkDecoder::silk_setRawParams(uint8_t channels, uint8_t API_channels, uint8_t payloadSize_ms, uint32_t internalSampleRate, uint32_t API_samleRate) {
     m_channelsInternal = channels;
     m_API_channels = API_channels;
@@ -1075,7 +1076,7 @@ void SilkDecoder::silk_setRawParams(uint8_t channels, uint8_t API_channels, uint
     m_silk_internalSampleRate = internalSampleRate;
     m_API_sampleRate = API_samleRate;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t SilkDecoder::silk_getPrevPitchLag() {
     return m_prevPitchLag;
 }
@@ -1134,12 +1135,12 @@ int32_t SilkDecoder::silk_Decode(/* O    Returns error code                     
                 m_channel_state[n].nFramesPerPacket = 3;
                 m_channel_state[n].nb_subfr = 4;
             } else {
-                OPUS_LOG_ERROR("Opus SILK: invalid frame size");
+                AUDIO_LOG_ERROR("Opus SILK: invalid frame size");
                 return OPUS_BAD_ARG;
             }
             fs_kHz_dec = (m_silk_internalSampleRate >> 10) + 1;
             if (fs_kHz_dec != 8 && fs_kHz_dec != 12 && fs_kHz_dec != 16) {
-                OPUS_LOG_ERROR("Opus SILK, invalid sampling frequency: {}", fs_kHz_dec);
+                AUDIO_LOG_ERROR("Opus SILK, invalid sampling frequency: {}", fs_kHz_dec);
                 return OPUS_BAD_ARG;
             }
             ret += silk_decoder_set_fs(n, fs_kHz_dec, m_silk_DecControlStruct->API_sampleRate);
@@ -1155,7 +1156,7 @@ int32_t SilkDecoder::silk_Decode(/* O    Returns error code                     
     m_silk_decoder->nChannelsInternal = m_silk_DecControlStruct->nChannelsInternal;
 
     if (m_silk_DecControlStruct->API_sampleRate > (int32_t)MAX_API_FS_KHZ * 1000 || m_silk_DecControlStruct->API_sampleRate < 8000) {
-        OPUS_LOG_ERROR("Opus SILK, invalid sampling rate: {}", m_silk_DecControlStruct->API_sampleRate);
+        AUDIO_LOG_ERROR("Opus SILK, invalid sampling rate: {}", m_silk_DecControlStruct->API_sampleRate);
         ret = OPUS_BAD_ARG;
 
         return (ret);
@@ -1356,7 +1357,7 @@ int32_t SilkDecoder::silk_Decode(/* O    Returns error code                     
     }
     return ret;
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* Decoder functions */
 int32_t SilkDecoder::silk_Get_Decoder_Size(int32_t* decSizeBytes) {
     int32_t ret = SILK_NO_ERROR;
@@ -2340,7 +2341,7 @@ void SilkDecoder::silk_NLSF_stabilize(int16_t*       NLSF_Q15,      /* I/O   Uns
         for (i = L - 2; i >= 0; i--) NLSF_Q15[i] = silk_min_int(NLSF_Q15[i], NLSF_Q15[i + 1] - NDeltaMin_Q15[i + 1]);
     }
 }
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 /* Unpack predictor values and indices for entropy coding tables */
 void SilkDecoder::silk_NLSF_unpack(int16_t                      ec_ix[],   /* O    Indices to entropy tables [ LPC_ORDER ]     */
                                    uint8_t                      pred_Q8[], /* O    LSF predictor [ LPC_ORDER ]                 */

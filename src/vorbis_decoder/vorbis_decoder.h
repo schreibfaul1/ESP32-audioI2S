@@ -310,7 +310,7 @@ class VorbisDecoder : public Decoder {
 
     struct continued {
         ps_ptr<uint8_t> buffer;
-        uint32_t filled = 0;
+        uint32_t        filled = 0;
     } m_continued;
 
     ps_ptr<codebook_t>                m_codebooks;
@@ -417,13 +417,5 @@ class VorbisDecoder : public Decoder {
     int32_t  specialIndexOf(uint8_t* base, const char* str, int32_t baselen, bool exact = false);
     int32_t  specialIndexOf_icase(uint8_t* base, const char* str, int32_t baselen, bool exact = false);
     uint32_t little_endian(uint8_t* data);
-
-// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// Macro for comfortable calls
-#define VORBIS_LOG_ERROR(fmt, ...)   Audio::AUDIO_LOG_IMPL(1, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define VORBIS_LOG_WARN(fmt, ...)    Audio::AUDIO_LOG_IMPL(2, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define VORBIS_LOG_INFO(fmt, ...)    Audio::AUDIO_LOG_IMPL(3, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define VORBIS_LOG_DEBUG(fmt, ...)   Audio::AUDIO_LOG_IMPL(4, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define VORBIS_LOG_VERBOSE(fmt, ...) Audio::AUDIO_LOG_IMPL(5, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
 };
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

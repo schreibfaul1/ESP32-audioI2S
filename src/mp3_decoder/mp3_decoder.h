@@ -1,19 +1,19 @@
 // based om helix mp3 decoder
 #pragma once
 #include "../Audio.h"
-#include "structs.h"
 #include "esp_timer.h"
+#include "structs.h"
 
 #ifndef pgm_read_word
-#define pgm_read_word(addr)           \
-  ({                                  \
-    typeof(addr) _addr = (addr);      \
-    *(const unsigned short *)(_addr); \
-  })
+    #define pgm_read_word(addr)              \
+        ({                                   \
+            typeof(addr) _addr = (addr);     \
+            *(const unsigned short*)(_addr); \
+        })
 #endif
 
 #ifndef pgm_read_byte
-#define pgm_read_byte(addr) (*(const unsigned char *)(addr))
+    #define pgm_read_byte(addr) (*(const unsigned char*)(addr))
 #endif
 
 class MP3Decoder : public Decoder {
@@ -124,16 +124,6 @@ class MP3Decoder : public Decoder {
     uint64_t xSAR64(uint64_t x, int32_t n);
     int32_t  FASTABS(int32_t x); // xtensa has a fast abs instruction //fb
 
-    inline uint32_t IRAM_ATTR millis() {
-        return (uint32_t)(esp_timer_get_time() / 1000ULL);
-    }
-
-// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// Macro for comfortable calls
-#define MP3_LOG_ERROR(fmt, ...)   Audio::AUDIO_LOG_IMPL(1, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define MP3_LOG_WARN(fmt, ...)    Audio::AUDIO_LOG_IMPL(2, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define MP3_LOG_INFO(fmt, ...)    Audio::AUDIO_LOG_IMPL(3, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define MP3_LOG_DEBUG(fmt, ...)   Audio::AUDIO_LOG_IMPL(4, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define MP3_LOG_VERBOSE(fmt, ...) Audio::AUDIO_LOG_IMPL(5, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
+    inline uint32_t IRAM_ATTR millis() { return (uint32_t)(esp_timer_get_time() / 1000ULL); }
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 };

@@ -28,6 +28,7 @@
 */
 
 #include "celt.h"
+#include "../Audio.h"
 #include "opus_decoder.h"
 #include "range_decoder.h"
 
@@ -41,19 +42,40 @@ bool CeltDecoder::init() {
     size_t omd = celt_decoder_get_size(2);
     m_decode_mem.alloc(omd, "decode_mem");
     if (!m_decode_mem.valid()) {
-        OPUS_LOG_ERROR("oom for {} bytes", omd);
+        AUDIO_LOG_ERROR("oom for {} bytes", omd);
         return false;
     }
-    OPUS_LOG_DEBUG("Celt decoder, allocated bytes: {}", omd);
+    AUDIO_LOG_DEBUG("Celt decoder, allocated bytes: {}", omd);
     m_decode_mem.clear(); // mem zero
     // pre-allocate scratch buffers once (reused every frame)
-    if (!m_freq_buf.alloc_array(960))    { OPUS_LOG_ERROR("oom m_freq_buf");    return false; }
-    if (!m_scratch_buf.alloc_array(960)) { OPUS_LOG_ERROR("oom m_scratch_buf"); return false; }
-    if (!m_norm_buf.alloc_array(1248))   { OPUS_LOG_ERROR("oom m_norm_buf");   return false; }
-    if (!m_decode_i32_buf.alloc_array(m_CELTMode.nbEBands * 10)) { OPUS_LOG_ERROR("oom m_decode_i32_buf"); return false; }
-    if (!m_collapse_masks_buf.alloc_array(2 * m_CELTMode.nbEBands)) { OPUS_LOG_ERROR("oom m_collapse_masks_buf"); return false; }
-    if (!m_mdct_norm_buf.alloc_array(2 * 960)) { OPUS_LOG_ERROR("oom m_mdct_norm_buf"); return false; }
-    if (!m_hadamard_tmp_buf.alloc_array(960)) { OPUS_LOG_ERROR("oom m_hadamard_tmp_buf"); return false; }
+    if (!m_freq_buf.alloc_array(960)) {
+        AUDIO_LOG_ERROR("oom m_freq_buf");
+        return false;
+    }
+    if (!m_scratch_buf.alloc_array(960)) {
+        AUDIO_LOG_ERROR("oom m_scratch_buf");
+        return false;
+    }
+    if (!m_norm_buf.alloc_array(1248)) {
+        AUDIO_LOG_ERROR("oom m_norm_buf");
+        return false;
+    }
+    if (!m_decode_i32_buf.alloc_array(m_CELTMode.nbEBands * 10)) {
+        AUDIO_LOG_ERROR("oom m_decode_i32_buf");
+        return false;
+    }
+    if (!m_collapse_masks_buf.alloc_array(2 * m_CELTMode.nbEBands)) {
+        AUDIO_LOG_ERROR("oom m_collapse_masks_buf");
+        return false;
+    }
+    if (!m_mdct_norm_buf.alloc_array(2 * 960)) {
+        AUDIO_LOG_ERROR("oom m_mdct_norm_buf");
+        return false;
+    }
+    if (!m_hadamard_tmp_buf.alloc_array(960)) {
+        AUDIO_LOG_ERROR("oom m_hadamard_tmp_buf");
+        return false;
+    }
     return true;
 }
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -237,7 +259,7 @@ void CeltDecoder::comb_filter_const_c(int32_t* y, int32_t* x, int32_t T, int32_t
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void CeltDecoder::comb_filter(int32_t* y, int32_t* x, int32_t T0, int32_t T1, int32_t N, int16_t g0, int16_t g1, int32_t tapset0, int32_t tapset1) {
     int32_t i;
-    OPUS_LOG_DEBUG("{} {} {} {}", T0, T1, g0, g1);
+    AUDIO_LOG_DEBUG("{} {} {} {}", T0, T1, g0, g1);
     uint8_t       overlap = m_CELTMode.overlap; // =120
     int16_t       g00, g01, g02, g10, g11, g12;
     int32_t       x0, x1, x2, x3, x4;
@@ -1447,7 +1469,7 @@ int32_t CeltDecoder::celt_decode_with_ec(int16_t* outbuf, int32_t frame_size) {
         for (LM = 0; LM <= m_CELTMode.maxLM; LM++)
             if (m_CELTMode.shortMdctSize << LM == frame_size) break;
         if (LM > m_CELTMode.maxLM) {
-            OPUS_LOG_ERROR("Opus Celt bas arg");
+            AUDIO_LOG_ERROR("Opus Celt bas arg");
             return OPUS_BAD_ARG;
         }
     }
@@ -1455,7 +1477,7 @@ int32_t CeltDecoder::celt_decode_with_ec(int16_t* outbuf, int32_t frame_size) {
     M = 1 << LM;
 
     if (rd.get_storage() > 1275 || outbuf == NULL) {
-        OPUS_LOG_ERROR("Opus Celt bad arg");
+        AUDIO_LOG_ERROR("Opus Celt bad arg");
         return OPUS_BAD_ARG;
     }
 
@@ -1467,7 +1489,7 @@ int32_t CeltDecoder::celt_decode_with_ec(int16_t* outbuf, int32_t frame_size) {
     } while (++c < CC);
 
     if (rd.get_storage() <= 1) {
-        OPUS_LOG_ERROR("Opus Celt bas arg");
+        AUDIO_LOG_ERROR("Opus Celt bas arg");
         return OPUS_BAD_ARG;
     }
 
@@ -1578,8 +1600,7 @@ int32_t CeltDecoder::celt_decode_with_ec(int16_t* outbuf, int32_t frame_size) {
     int32_t* pulses = decode_i32 + 4 * nbEBands;
     int32_t* fine_priority = decode_i32 + 5 * nbEBands;
 
-    codedBands =
-        clt_compute_allocation(start, end, offsets, cap, alloc_trim, &intensity, &dual_stereo, bits, &balance, pulses, fine_quant, fine_priority, C, LM, 0, 0, 0);
+    codedBands = clt_compute_allocation(start, end, offsets, cap, alloc_trim, &intensity, &dual_stereo, bits, &balance, pulses, fine_quant, fine_priority, C, LM, 0, 0, 0);
 
     unquant_fine_energy(start, end, oldBandE, fine_quant, C);
 
@@ -2320,7 +2341,7 @@ int32_t CeltDecoder::interp_bits2pulses(int32_t start, int32_t end, int32_t skip
             lo = mid;
     }
     psum = 0;
-    OPUS_LOG_DEBUG("interp bisection gave {}", lo);
+    AUDIO_LOG_DEBUG("interp bisection gave {}", lo);
     done = 0;
     for (j = end; j-- > start;) {
         int32_t tmp = bits1[j] + ((int32_t)lo * bits2[j] >> ALLOC_STEPS);
@@ -2414,7 +2435,7 @@ int32_t CeltDecoder::interp_bits2pulses(int32_t start, int32_t end, int32_t skip
         bits[j] += tmp;
         left -= tmp;
     }
-    for (j = 0; j < end; j++) OPUS_LOG_DEBUG("{} ", bits[j]);
+    for (j = 0; j < end; j++) AUDIO_LOG_DEBUG("{} ", bits[j]);
 
     balance = 0;
     for (j = start; j < codedBands; j++) {
@@ -2571,10 +2592,10 @@ int32_t CeltDecoder::clt_compute_allocation(int32_t start, int32_t end, const in
         } else {
             lo = mid + 1;
         }
-        OPUS_LOG_VERBOSE("lo = {}, hi = {}", lo, hi);
+        AUDIO_LOG_VERBOSE("lo = {}, hi = {}", lo, hi);
     } while (lo <= hi);
     hi = lo--;
-    OPUS_LOG_VERBOSE("interp between {} and {}", lo, hi);
+    AUDIO_LOG_VERBOSE("interp between {} and {}", lo, hi);
     for (j = start; j < end; j++) {
         int32_t bits1j, bits2j;
         int32_t N = eband5ms[j + 1] - eband5ms[j];
@@ -2589,8 +2610,8 @@ int32_t CeltDecoder::clt_compute_allocation(int32_t start, int32_t end, const in
         bits1[j] = bits1j;
         bits2[j] = bits2j;
     }
-    codedBands = interp_bits2pulses(start, end, skip_start, bits1, bits2, thresh, cap, total, balance, skip_rsv, intensity, intensity_rsv, dual_stereo, dual_stereo_rsv, pulses, ebits,
-                                    fine_priority, C, LM, encode, prev, signalBandwidth);
+    codedBands = interp_bits2pulses(start, end, skip_start, bits1, bits2, thresh, cap, total, balance, skip_rsv, intensity, intensity_rsv, dual_stereo, dual_stereo_rsv, pulses, ebits, fine_priority,
+                                    C, LM, encode, prev, signalBandwidth);
 
     return codedBands;
 }
@@ -2802,7 +2823,7 @@ void CeltDecoder::dual_inner_prod_c(const int16_t* x, const int16_t* y01, const 
 }
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 IRAM_ATTR int32_t CeltDecoder::celt_inner_prod_c(const int16_t* x, const int16_t* y, int32_t N) {
-    int32_t i   = 0;
+    int32_t i = 0;
     int32_t xy0 = 0, xy1 = 0, xy2 = 0, xy3 = 0;
     /* 4× unrolled loop: reduces loop-control overhead and allows the
        Xtensa LX6 to schedule 4 independent MAC16_16 ops back-to-back. */

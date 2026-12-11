@@ -109,44 +109,44 @@ class OpusDecoder : public Decoder {
     enum { OPUS_BANDWIDTH_NARROWBAND = 1101, OPUS_BANDWIDTH_MEDIUMBAND = 1102, OPUS_BANDWIDTH_WIDEBAND = 1103, OPUS_BANDWIDTH_SUPERWIDEBAND = 1104, OPUS_BANDWIDTH_FULLBAND = 1105 };
     enum ParseResult { OPUS_COMMENT_INVALID = -1, OPUS_COMMENT_NEED_MORE = 1, OPUS_COMMENT_DONE = 2 };
 
-    size_t          m_outBuffSize = 0;
-    uint8_t         m_opusChannels = 0;
-    uint8_t         m_opusCountCode = 0;
-    uint8_t         m_opusPageNr = 0;
-    uint8_t         m_frameCount = 0;
-    uint16_t        m_mode = 0;
-    uint16_t        m_bandWidth = 0;
-    uint16_t        m_internalSampleRate = 0;
-    uint16_t        m_endband = 0;
-    uint32_t        m_opusSamplerate = 0;
-    uint32_t        m_opusCurrentFilePos = 0;
-    uint32_t        m_opusAudioDataStart = 0;
-    uint32_t        m_opusBlockPicPos = 0;
-    uint32_t        m_opusBlockLen = 0;
-    bool            m_f_opusParseOgg = false;
-    bool            m_f_newSteamTitle = false;               // streamTitle
-    bool            m_f_opusNewMetadataBlockPicture = false; // new metadata block picture
-    bool            m_f_opusStereoFlag = false;
-    bool            m_f_oggContinuedPacket = false;  //      lastSegment       OggS...     firstSegment
-    bool            m_f_oggContinuedPage = false;    // m_f_oggContinuedPacket          m_f_oggContinuedPage
-    bool            m_f_oggFirstPage = false;
-    bool            m_f_oggLastPage = false;
-    bool            m_f_nextChunk = false;
-    bool            m_isValid = false;
-    bool            m_f_isisAudioDecoding = false;
-    bool            m_f_parseOggDone = true;
-    int8_t          m_opusError = 0;
-    int16_t         m_prev_mode = 0;
-    int32_t         m_opusValidSamples = 0;
-    int32_t         m_opusBlockPicLen = 0;
-    int32_t         m_blockPicLenUntilFrameEnd = 0;
-    int32_t         m_opusRemainBlockPicLen = 0;
-    int32_t         m_opusCommentBlockSize = 0;
-    float           m_opusCompressionRatio = 0;
+    size_t   m_outBuffSize = 0;
+    uint8_t  m_opusChannels = 0;
+    uint8_t  m_opusCountCode = 0;
+    uint8_t  m_opusPageNr = 0;
+    uint8_t  m_frameCount = 0;
+    uint16_t m_mode = 0;
+    uint16_t m_bandWidth = 0;
+    uint16_t m_internalSampleRate = 0;
+    uint16_t m_endband = 0;
+    uint32_t m_opusSamplerate = 0;
+    uint32_t m_opusCurrentFilePos = 0;
+    uint32_t m_opusAudioDataStart = 0;
+    uint32_t m_opusBlockPicPos = 0;
+    uint32_t m_opusBlockLen = 0;
+    bool     m_f_opusParseOgg = false;
+    bool     m_f_newSteamTitle = false;               // streamTitle
+    bool     m_f_opusNewMetadataBlockPicture = false; // new metadata block picture
+    bool     m_f_opusStereoFlag = false;
+    bool     m_f_oggContinuedPacket = false; //      lastSegment       OggS...     firstSegment
+    bool     m_f_oggContinuedPage = false;   // m_f_oggContinuedPacket          m_f_oggContinuedPage
+    bool     m_f_oggFirstPage = false;
+    bool     m_f_oggLastPage = false;
+    bool     m_f_nextChunk = false;
+    bool     m_isValid = false;
+    bool     m_f_isisAudioDecoding = false;
+    bool     m_f_parseOggDone = true;
+    int8_t   m_opusError = 0;
+    int16_t  m_prev_mode = 0;
+    int32_t  m_opusValidSamples = 0;
+    int32_t  m_opusBlockPicLen = 0;
+    int32_t  m_blockPicLenUntilFrameEnd = 0;
+    int32_t  m_opusRemainBlockPicLen = 0;
+    int32_t  m_opusCommentBlockSize = 0;
+    float    m_opusCompressionRatio = 0;
 
     struct continued {
         ps_ptr<uint8_t> buffer;
-        uint32_t filled = 0;
+        uint32_t        filled = 0;
     } m_continued;
 
     typedef struct _ogg_items {
@@ -215,13 +215,6 @@ class OpusDecoder : public Decoder {
     uint32_t little_endian(uint8_t* data);
     enum { MODE_NONE = 0, MODE_SILK_ONLY = 1000, MODE_HYBRID = 1001, MODE_CELT_ONLY = 1002 };
 
-    // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // Macro for comfortable calls
-#define OPUS_LOG_ERROR(fmt, ...)   Audio::AUDIO_LOG_IMPL(1, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define OPUS_LOG_WARN(fmt, ...)    Audio::AUDIO_LOG_IMPL(2, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define OPUS_LOG_INFO(fmt, ...)    Audio::AUDIO_LOG_IMPL(3, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define OPUS_LOG_DEBUG(fmt, ...)   Audio::AUDIO_LOG_IMPL(4, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
-#define OPUS_LOG_VERBOSE(fmt, ...) Audio::AUDIO_LOG_IMPL(5, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
     // Macro for time measuring
     // PROFILE_START(decodeNative);
