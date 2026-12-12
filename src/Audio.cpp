@@ -3050,6 +3050,8 @@ bool Audio::pauseResume() {
             m_outBuff.clear();
             memset(m_resamplesBuff.get(), 0, m_resamplesBuffSize * sizeof(int16_t)); // Clear SamplesBuffer
             m_validSamples = 0;
+            m_caSa.sourceWordsConsumed = 0;
+            m_caSa.resampled = false;
         }
     }
     xSemaphoreGive(mutex_audioTask);
