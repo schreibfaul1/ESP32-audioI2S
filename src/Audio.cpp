@@ -3030,6 +3030,7 @@ uint32_t Audio::stopSong() {
         m_dataMode = AUDIO_NONE;
         m_streamType = ST_NONE;
         m_playlistFormat = FORMAT_NONE;
+        settings.FILE_LOOP_COUNTER = 0;
         destroy_decoder();
 
         if (!ownMutex) { xSemaphoreGive(mutex_audioTaskIsDecoding); }
@@ -4125,6 +4126,12 @@ void Audio::processLocalFile() {
     if (m_f_eof) {                        // m_f_eof and m_f_ID3v1TagFound will be set in playAudioData()
         if (SamplesBuff.bufferFilled()) { // something to play before stopSong()
             playChunk();
+            return;
+        }
+        if(settings.FILE_LOOP_COUNTER){
+            settings.FILE_LOOP_COUNTER--;
+            m_f_eof = false;
+            setAudioPlayTime(0);
             return;
         }
         if (m_f_ID3v1TagFound) {

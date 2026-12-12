@@ -366,6 +366,7 @@ class Audio {
         uint32_t     BUFFER_TRESHOLD_HLS = UINT16_MAX; // Level at which the HLS-TS stream starts and is reloaded
         bool         BT_SOURCE = false;                // activate Bluetooth source (only ESP32_S31)
         ps_ptr<char> BT_DEV_NANE = "";                 // set the name of your BT speaker;
+        uint16_t     FILE_LOOP_COUNTER = 0;            // repeats local files n times
     } settings;
 
     std::atomic<uint32_t> m_dmaFreeDesc = 0;
