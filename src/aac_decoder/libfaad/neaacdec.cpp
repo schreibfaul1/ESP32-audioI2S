@@ -4498,7 +4498,7 @@ exit:
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 #ifdef SBR_DEC
 void NeaacDecoder::DCT4_32(real_t* y, real_t* x) {
-    // printf(ANSI_ESC_YELLOW "dct4_32" ANSI_ESC_WHITE "\n");
+    // AUDIO_LOG_DEBUG("dct4_32");
     int32_t* f = (int32_t*)faad_malloc(397 * sizeof(int32_t));
     f[0] = x[15] - x[16];
     f[1] = x[15] + x[16];
@@ -4906,7 +4906,7 @@ void NeaacDecoder::DCT4_32(real_t* y, real_t* x) {
 // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 #ifdef SBR_DEC
 void NeaacDecoder::DST4_32(real_t* y, real_t* x) {
-    // printf(ANSI_ESC_YELLOW "DST4_32" ANSI_ESC_WHITE "\n");
+    // AUDIO_LOG_DEBUG("DST4_32");
     int32_t* f = (int32_t*)faad_malloc(336 * sizeof(int32_t));
     f[0] = x[0] - x[1];
     f[1] = x[2] - x[1];
