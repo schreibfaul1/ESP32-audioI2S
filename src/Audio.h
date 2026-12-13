@@ -9,6 +9,7 @@
 #include "common/bluetooth.h"
 #include "common/buffers.hpp"
 #include "common/tcp_client.h"
+#include "common/audiolib_wifi.hpp"
 #include "esp_dsp.h"
 #include "esp_idf_version.h"
 #include "esp_log_level.h"
@@ -27,7 +28,7 @@
     #include "FS.h" // Arduino Version
     #define HAS_ARDUINO_FS 1
 #else
-    #include "common/fs.hpp"
+    #include "common/audiolib_fs.hpp"
     #define HAS_ARDUINO_FS 0
 #endif
 
