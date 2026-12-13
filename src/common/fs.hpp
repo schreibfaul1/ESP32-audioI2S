@@ -137,6 +137,7 @@ class Audio_SDMMC {
         m_slot_config.cmd = (gpio_num_t)m_cmd_pin;
         m_slot_config.d0 = (gpio_num_t)m_d0_pin;
         esp_rom_gpio_pad_select_gpio(m_slot_config.d0);
+        gpio_set_direction(m_slot_config.d0, GPIO_MODE_INPUT);
         gpio_set_pull_mode(m_slot_config.d0, GPIO_PULLUP_ONLY);
         if (m_d1_pin < 0 || m_d2_pin < 0 || m_d3_pin < 0) return;
         m_slot_config.d1 = (gpio_num_t)m_d1_pin;
