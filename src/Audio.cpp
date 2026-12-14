@@ -50,9 +50,24 @@ __attribute__((weak)) void audio_process_raw_samples(int32_t* outBuff, int16_t v
     // Default: do nothing. User can provide their own implementation to process audio data.
 }
 //-------------------------------------------------------------------------------------------------------------------
+// One pulse every other 256-frame block, alternating polarity.
+static inline int32_t IRAM_ATTR idlePulse(uint32_t block) {
+    return (block & 1) ? 0 : ((block & 2) ? -256 : 256);
+}
+
 static bool IRAM_ATTR i2s_tx_sent_callback(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
     Audio* audio = static_cast<Audio*>(user_ctx);
-    audio->m_dmaFreeDesc.fetch_add(1);
+    // IDF clears this descriptor BEFORE on_sent. A normal write replaces
+    // this fallback, so idle and decoder prefill never queue extra data.
+    const uint32_t block = audio->m_idleBlock++;
+    if (audio->settings.ANTI_AUTOMUTE.load()) {
+        auto* samples = static_cast<int32_t*>(event->dma_buf);
+        samples[0] = samples[1] = idlePulse(block);
+    }
+    if (audio->m_rateWaitBlocks.load()) audio->m_rateWaitBlocks.fetch_sub(1);
+    // IDF keeps at most desc_num - 1 writable descriptors.
+    if (audio->m_dmaFreeDesc.load() < audio->settings.DMA_DESC_NUM - 1U)
+        audio->m_dmaFreeDesc.fetch_add(1);
     return false; // keine höhere Task geweckt
 }
 
@@ -113,7 +128,6 @@ esp_err_t Audio::I2Sstart() {
     if (!m_f_i2s_channel_enabled) {
         err = i2s_channel_enable(m_i2s_tx_handle);
         if (err == ESP_OK) m_f_i2s_channel_enabled = true;
-        m_dmaFreeDesc = settings.DMA_DESC_NUM;
     }
     return err;
 }
@@ -128,9 +142,28 @@ esp_err_t Audio::I2Sstop() {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::zeroI2Sbuff() {
-    uint8_t buff[2] = {0, 0}; // From IDF V5 there is no longer the zero_dma_buff() function.
-    size_t  bytes_loaded = 0; // As a replacement, we write a small amount of zeros in the buffer and thus reset the entire buffer.
-    i2s_channel_preload_data(m_i2s_tx_handle, buff, 2, &bytes_loaded);
+    // Prime the complete ring while stopped, replacing stale audio on rate changes.
+    m_dmaFreeDesc = 0;
+    m_idleBlock = 0;
+    m_silence = {};
+    const bool active = settings.ANTI_AUTOMUTE.load();
+    const uint32_t rate = m_i2s_std_cfg.clk_cfg.sample_rate_hz;
+    const uint32_t frames = settings.DMA_FRAME_NUM;
+    const uint32_t blocks = (rate * 20 + frames * 1000 - 1) / (frames * 1000);
+    // The preloaded ring already covers ~21 ms at 48 kHz. At higher rates
+    // the oldest writable block follows the one currently on the wire.
+    m_rateWaitBlocks = active && blocks > settings.DMA_DESC_NUM ? blocks - 1 : 0;
+    auto* samples = m_i2sWorkBuff.get();
+    const size_t bytes = m_work_words * sizeof(int32_t);
+    memset(samples, 0, bytes);
+    for (; m_idleBlock < settings.DMA_DESC_NUM; ++m_idleBlock) {
+        samples[0] = samples[1] = active ? idlePulse(m_idleBlock) : 0;
+        size_t loaded = 0;
+        if (i2s_channel_preload_data(m_i2s_tx_handle, samples, bytes, &loaded) != ESP_OK || loaded != bytes) {
+            AUDIO_LOG_ERROR("I2S preload failed");
+            break;
+        }
+    }
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::setDefaults() {
@@ -176,7 +209,6 @@ void Audio::setDefaults() {
     m_f_firstCall = true;             // InitSequence for processWebstream and processLocalFile
     m_pplM3U8.firstCall = true;       // InitSequence for parsePlaylist_M3U8
     m_f_firstPlayCall = true;         // InitSequence for playAudioData
-    m_f_firstChunkCall = true;        // InitSequence for playChunk
     m_f_firstCacheSamplesCall = true; // InitSequence for cacheSamples
     m_f_first_vu_call = true;         // InitSequence for calculateVUlevel
     m_f_first_fft_call = true;        // InitSequence for calculateSpectrum
@@ -3220,11 +3252,6 @@ void Audio::cacheSamples() {
 void Audio::playChunk() {
     if (SamplesBuff.bufferFilled() == 0) return; // nothing to do
 
-    if (m_f_firstChunkCall) {
-        m_f_firstChunkCall = false;
-        m_dmaFreeDesc = 0;
-    }
-
     // --------------------------------- prepare Bluetooth -----------------------------------------
     if (settings.BT_SOURCE && settings.BT_DEV_NANE.valid() && settings.BT_DEV_NANE.strlen()) { // BT_SOURCE is true and has been named
         if (!bt_source.is_init()) {
@@ -3246,11 +3273,12 @@ void Audio::playChunk() {
     }
     // ----------------------------------------------------------------------------------------------
 
+    std::lock_guard<std::mutex> lock(m_i2sMutex);
+    if (m_rateWaitBlocks.load()) return;
     bool continueI2S = true;
     m_plCh.err = ESP_OK;
 
     if (SamplesBuff.bufferFilled()) {
-        if (m_dmaFreeDesc.load(std::memory_order_acquire) > settings.DMA_DESC_NUM) m_dmaFreeDesc = 0; // empty run
 
         while (m_dmaFreeDesc.load(std::memory_order_acquire) > 0) { // m_dmaFreeDesc is atomic!
 
@@ -3271,7 +3299,6 @@ void Audio::playChunk() {
             if (settings.IIR_FILTER) IIR_filter(m_i2sWorkBuff.get(), readWords);
             if (m_f_forceMono) stereo2mono(m_i2sWorkBuff.get(), readWords);
             if (settings.VOLUME_CONTROL) Gain(m_i2sWorkBuff.get(), readWords);
-            if (settings.ANTI_AUTOMUTE) antiAutoMute(m_i2sWorkBuff.get(), readWords);
             if (bt_source.connected()) bt_source.getChunk(m_i2sWorkBuff.get(), readWords);
 
             audio_process_i2s(m_i2sWorkBuff.get(), (int32_t)readWords, &continueI2S);
@@ -3281,9 +3308,20 @@ void Audio::playChunk() {
 
             size_t bytesConsumed = 0, wordsConsumed = 0;
             if (continueI2S) {
+                // Only count frames accepted by I2S, after all user processing.
+                const bool active = settings.ANTI_AUTOMUTE.load();
+                if (!active) m_silence.frames = 0;
+                Silence next = m_silence;
+                const size_t pulseAt = active ? next.process(m_i2sWorkBuff.get(), readWords) : readWords;
                 size_t validBytes = readWords * sizeof(int32_t);
                 m_plCh.err = i2s_channel_write(m_i2s_tx_handle, m_i2sWorkBuff.get(), validBytes, &bytesConsumed, 10);
                 wordsConsumed = bytesConsumed / sizeof(int32_t); // `bytesConsumed` is a multiple of 4, given that there are 4 bytes per sample
+                if (wordsConsumed == readWords) m_silence = next;
+                else if (active && wordsConsumed) {
+                    // Replay the accepted prefix, including any injected pulses.
+                    m_silence.process(m_i2sWorkBuff.get(), wordsConsumed);
+                    if (pulseAt < wordsConsumed) m_silence.pulse = next.pulse;
+                }
             } else {
                 wordsConsumed = readWords;
             }
@@ -5773,7 +5811,7 @@ bool Audio::i2s_config() {
     m_i2s_chan_cfg.role = I2S_ROLE_MASTER;                 // I2S controller master role, bclk and lrc signal will be set to output
     m_i2s_chan_cfg.dma_desc_num = settings.DMA_DESC_NUM;   // number of DMA buffer
     m_i2s_chan_cfg.dma_frame_num = settings.DMA_FRAME_NUM; // I2S frame number in one DMA buffer.
-    m_i2s_chan_cfg.auto_clear = true;                      // i2s will always send zero automatically if no data to send
+    m_i2s_chan_cfg.auto_clear_before_cb = true;
     m_i2s_chan_cfg.allow_pd = false;
     m_i2s_chan_cfg.intr_priority = 2;
     result = i2s_new_channel(&m_i2s_chan_cfg, &m_i2s_tx_handle, NULL);
@@ -6213,6 +6251,8 @@ void Audio::setI2SCommFMT_LSB(bool commFMT) {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::reconfigI2S() {
+    std::lock_guard<std::mutex> lock(m_i2sMutex);
+    if (!m_f_I2S_init) return;
 
     i2s_channel_disable(m_i2s_tx_handle);
 
@@ -6235,8 +6275,8 @@ void Audio::reconfigI2S() {
         m_i2s_std_cfg.clk_cfg.sample_rate_hz = m_i2s_items.sampleRate;
     }
     i2s_channel_reconfig_std_clock(m_i2s_tx_handle, &m_i2s_std_cfg.clk_cfg);
+    zeroI2Sbuff();
     i2s_channel_enable(m_i2s_tx_handle);
-    m_dmaFreeDesc = settings.DMA_DESC_NUM;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::calculateVUlevel(int32_t* buff, size_t len) {
@@ -6783,22 +6823,19 @@ void Audio::Gain(int32_t* buff, size_t len) {
     }
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-void Audio::antiAutoMute(int32_t* buff, size_t len) {
-    bool allZero = true;
-    for (size_t i = 0; i < len; i++) {
-        if ((buff[i * 2] != 0) && (buff[i * 2 + 1] != 0)) {
-            allZero = false;
-            break;
+size_t Audio::Silence::process(int32_t* samples, size_t words) {
+    size_t pulseAt = words; // at most one pulse per DMA descriptor (<512 frames)
+    for (size_t i = 0; i + 1 < words; i += 2) {
+        if (samples[i] || samples[i + 1]) {
+            frames = 0;
+        } else if (++frames == 512) {
+            pulseAt = i;
+            samples[i] = samples[i + 1] = pulse;
+            pulse = -pulse;
+            frames = 0;
         }
     }
-    if (allZero) {
-        AUDIO_LOG_DEBUG("all zero");
-        for (size_t i = 0; i < len; i += 2) {
-            int32_t v = ((i >> 1) & 1) ? 256 : -256;
-            buff[i] = v;
-            buff[i + 1] = v;
-        }
-    }
+    return pulseAt;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t Audio::inBufferFilled() {

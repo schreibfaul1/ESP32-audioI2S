@@ -228,7 +228,12 @@ class Audio {
     void                      calculateVUlevel(int32_t* buff, size_t len);
     void                      calculateSpectrum(int32_t* buff, size_t len);
     void                      Gain(int32_t* buff, size_t len);
-    void                      antiAutoMute(int32_t* buff, size_t len);
+    std::mutex m_i2sMutex; // serialize clock changes and access to the I2S work buffer
+    struct Silence {
+        uint16_t frames = 0;
+        int32_t pulse = 256; // one 24-bit LSB in a left-aligned 32-bit I2S slot
+        size_t process(int32_t* samples, size_t words);
+    } m_silence;
     void                      stereo2mono(int32_t* buff, size_t len);
     void                      IIR_filter(int32_t* buff, size_t len);
     void                      gain_ramp();
@@ -340,7 +345,7 @@ class Audio {
 
   public:
     struct audioSettings {
-        uint16_t     DMA_DESC_NUM = 16;                // i2s - dma;  number of I2S DMA buffer
+        uint16_t     DMA_DESC_NUM = 4;                // i2s - dma;  number of I2S DMA buffer
         uint16_t     DMA_FRAME_NUM = 256;              // i2s - dma;  number of frames in one DMA buffer
         uint16_t     FREQ_LS_HZ = 500;                 // IIR Filter: lowshelf
         uint16_t     FREQ_PEAK_HZ = 1800;              // IIR Filter: peakingEQ
@@ -362,7 +367,7 @@ class Audio {
         uint8_t      SP_PEAK_HOLD_CYCLES = 2;          // spectrum:   peak hold_cycles
         bool         SPECTRUM = false;                 // true: spectrum analyzer is enabled
         bool         VOLUME_CONTROL = true;            // true: volume and balance control is enabled
-        bool         ANTI_AUTOMUTE = false;            // deactivate DAC Zero-Data-Detect-Mechanism, e.g. PCM510xA (after 1025 LRCKs with zero I2S)
+        std::atomic<bool> ANTI_AUTOMUTE{true};            // deactivate DAC Zero-Data-Detect-Mechanism, e.g. PCM510xA (after 1025 LRCKs with zero I2S)
         uint8_t      VOL_FADING_SPEED = 10;            // mute, volume fading 1 (fast) ... 100 (slow)
         uint32_t     BUFFER_TRESHOLD_HLS = UINT16_MAX; // Level at which the HLS-TS stream starts and is reloaded
         bool         BT_SOURCE = false;                // activate Bluetooth source (only ESP32_S31)
@@ -371,6 +376,8 @@ class Audio {
     } settings;
 
     std::atomic<uint32_t> m_dmaFreeDesc = 0;
+    std::atomic<uint32_t> m_rateWaitBlocks{0};
+    uint32_t m_idleBlock = 0; // owned by TX callback while enabled
 
   private:
 #if HAS_ARDUINO_FS == 1
@@ -483,7 +490,6 @@ class Audio {
     bool     m_f_firstPlayCall = false;         // InitSequence for playAudioData
     bool     m_f_firstCacheSamplesCall = false; // InitSequence for cacheSamples
     bool     m_f_first_vu_call = false;         // InitSequence for calculateVUlevel
-    bool     m_f_firstChunkCall = false;        // InitSequence for playChunk
     bool     m_f_first_fft_call = false;        // InitSequence for calculateSpectrum
     bool     m_f_ID3v1TagFound = false;         // ID3v1 tag found
     bool     m_f_chunked = false;               // Station provides chunked transfer
