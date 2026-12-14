@@ -17,7 +17,6 @@ bool TCP_Client::connect(const char* host, uint16_t port, uint32_t timeoutMs) {
 
     stop();
 
-    const uint32_t effectiveTimeout = (timeoutMs > 0) ? timeoutMs : CONNECT_TIMEOUT_MS;
 
     char      portStr[PORT_STR_LEN];
     const int written = snprintf(portStr, sizeof(portStr), "%u", static_cast<unsigned>(port));
@@ -62,12 +61,12 @@ bool TCP_Client::connect(const char* host, uint16_t port, uint32_t timeoutMs) {
         FD_SET(m_fd, &writeSet);
 
         struct timeval tv;
-        tv.tv_sec = effectiveTimeout / MS_PER_SECOND;
-        tv.tv_usec = (effectiveTimeout % MS_PER_SECOND) * US_PER_MS;
+        tv.tv_sec = timeoutMs / MS_PER_SECOND;
+        tv.tv_usec = (timeoutMs % MS_PER_SECOND) * US_PER_MS;
 
         rc = lwip_select(m_fd + 1, nullptr, &writeSet, nullptr, &tv);
         if (rc <= 0) {
-            AUDIO_LOG_ERROR("timeout, host \"{}:{}\" ist not responding after {} ms", host, port, effectiveTimeout);
+            AUDIO_LOG_ERROR("timeout, host \"{}:{}\" ist not responding after {} ms", host, port, timeoutMs);
             stop();
             return false;
         }
@@ -221,7 +220,6 @@ bool TCP_ClientSecure::connect(const char* host, uint16_t port, uint32_t timeout
     }
 
     stop();
-    const uint32_t effectiveTimeout = (timeoutMs > 0) ? timeoutMs : CONNECT_TIMEOUT_MS;
 
     m_tls = esp_tls_init();
     if (!m_tls) {
@@ -231,7 +229,7 @@ bool TCP_ClientSecure::connect(const char* host, uint16_t port, uint32_t timeout
 
     esp_tls_cfg_t cfg = {};
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
-    cfg.timeout_ms = static_cast<int>(effectiveTimeout);
+    cfg.timeout_ms = static_cast<int>(timeoutMs);
 
     const int rc = esp_tls_conn_new_sync(host, static_cast<int>(strlen(host)), port, &cfg, m_tls);
     if (rc != 1) {

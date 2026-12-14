@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1q                                                                                                                         ";
-/*  Updated on: Dec 11, 2026
+    Version 4.0.1r                                                                                                                         ";
+/*  Updated on: Dec 14, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -487,10 +487,9 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
     }
 
     timestamp = millis();
-    m_client->setTimeout(m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
 
     info(*this, Audio::evt_info, "connect to: \"{}\" on port {} path \"/{}\"", hwoe.get(), port, path.get());
-    res = m_client->connect(hwoe.get(), port);
+    res = m_client->connect(hwoe.get(), port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
 
     m_expectedCodec = CODEC_NONE;
     m_expectedPlsFmt = FORMAT_NONE;
@@ -612,7 +611,7 @@ bool Audio::httpPrint(const char* host) {
         }
         if (f_equal) info(*this, Audio::evt_info, "The host has disconnected, reconnecting");
 
-        if (!m_client->connect(hwoe.get(), port)) {
+        if (!m_client->connect(hwoe.get(), port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms)) {
             AUDIO_LOG_ERROR("connection lost {}", c_host.c_get());
             stopSong();
             return false;
@@ -729,7 +728,7 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
         m_client = &client;
     }
 
-    if (!m_client->connect(hwoe.get(), port)) {
+    if (!m_client->connect(hwoe.get(), port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms)) {
         AUDIO_LOG_ERROR("connection lost {}", c_host.c_get());
         stopSong();
         return false;
@@ -836,7 +835,7 @@ bool Audio::connecttospeech(const char* speech, const char* lang) {
 
     m_client = &client;
     info(*this, Audio::evt_info, "connect to \"{}\"", host);
-    if (!m_client->connect(host, 80)) {
+    if (!m_client->connect(host, 80, m_timeout_ms)) {
         AUDIO_LOG_ERROR("Connection failed");
         return false;
     }
