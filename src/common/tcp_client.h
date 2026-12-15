@@ -94,7 +94,13 @@ class TCP_Client : public Network_Client {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 class TCP_ClientSecure : public Network_Client {
+  public:
+    /// How the server certificate is checked: VERIFY against the built-in bundle (a server that fails is refused),
+    /// NONE not at all, LOG against the bundle, but a server that fails is still connected to, with a warning in the log
+    enum class CertCheck : uint8_t { VERIFY, NONE, LOG };
+
   private:
+    CertCheck m_certCheck = CertCheck::VERIFY;
     uint32_t m_timeoutMs = 250;    ///< Zeitgrenze für Lesen und Schreiben in Millisekunden
     esp_tls* m_tls = nullptr;      ///< esp-tls-Handle, nullptr wenn keine Verbindung offen ist
     bool     m_fatalError = false; ///< true nach einem harten TLS-Fehler, connected() meldet dann false
@@ -124,5 +130,10 @@ class TCP_ClientSecure : public Network_Client {
     void setTimeout(uint32_t ms) override;
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
     bool connected() override;
+    // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+    void setCertCheck(CertCheck mode) { m_certCheck = mode; }
+
+  private:
+    bool connectOnce(const char* host, uint16_t port, uint32_t timeoutMs, bool verify, bool* certRefused);
 };
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
