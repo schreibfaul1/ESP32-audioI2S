@@ -3018,8 +3018,8 @@ uint32_t Audio::stopSong() {
             if (m_client->connected()) {
                 if (isStream()) { info(*this, Audio::evt_info, "Closing web stream \"{}\"", m_lastHost.c_get()); }
                 if (isFile()) { info(*this, Audio::evt_info, "Closing web file \"{}\"", m_lastHost.c_get()); }
-                m_client->stop();
             }
+            m_client->stop(); // also when the server has already closed: frees the socket and the TLS session
             if (m_audiofile) {
                 info(*this, Audio::evt_info, "Closing audio file \"{}\"", m_audiofile.name());
                 m_audiofile.close();
@@ -4224,7 +4224,9 @@ void Audio::processWebStream() {
 
     // if the buffer is often almost empty issue a warning - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     if (m_f_stream) {
-        if (!m_f_allDataReceived) streamDetection(m_pwst.availableBytes);
+        // the server closed the connection and everything has been read: nothing more will arrive (a TTS answer ends this way and is not a lost stream)
+        const bool serverClosed = !m_pwst.f_clientIsConnected && !m_pwst.availableBytes && !m_f_tts;
+        if (!m_f_allDataReceived) streamDetection(m_pwst.availableBytes, serverClosed);
         if (!m_pwst.f_clientIsConnected) {
             if (m_f_tts && !m_f_allDataReceived) m_f_allDataReceived = true;
         } // connection closed (OpenAi)
@@ -7417,7 +7419,7 @@ fail:
 }
 
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
-bool Audio::streamDetection(uint32_t bytesAvail) {
+bool Audio::streamDetection(uint32_t bytesAvail, bool serverClosed) {
 
     if (InBuff.bufferFilled() < InBuff.getMaxBlockSize()) {
         if (m_sdet.cnt_slow == 0) { m_sdet.tmr_slow = millis(); }
@@ -7446,7 +7448,8 @@ bool Audio::streamDetection(uint32_t bytesAvail) {
 
     // Só depois de vários períodos realmente sem áudio
     // consideramos o stream perdido.
-    if (m_sdet.cnt_lost >= 5) {
+    // or the server has closed the connection: no reason to wait, the buffer has been played by now
+    if (m_sdet.cnt_lost >= 5 || serverClosed) {
 
         info(*this, Audio::evt_info, "Stream lost -> reconnect");
 

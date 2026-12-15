@@ -266,7 +266,7 @@ class Audio {
     int32_t                getChunkSize(uint16_t* readedBytes, bool first = false);
     bool                   readID3V1Tag();
     int32_t                newInBuffStart(int32_t resumeFilePos);
-    bool                   streamDetection(uint32_t bytesAvail);
+    bool                   streamDetection(uint32_t bytesAvail, bool serverClosed = false);
     uint32_t               m4a_correctResumeFilePos();
     int32_t                ogg_correctResumeFilePos();
     int32_t                flac_correctResumeFilePos();
