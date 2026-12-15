@@ -3464,7 +3464,7 @@ bool Audio::readPlayListData() {
                 if (detectTimeout(t, "super inner while")) goto exit;
 
                 if (ctl == plSize) break;
-                if (plSize == 0 && client.available() == 0) { // have no contentlength and no chunklen
+                if (plSize == 0 && m_client->available() == 0) { // have no contentlength and no chunklen
                     pl[pos] = '\0';
                     break;
                 }
@@ -4858,8 +4858,8 @@ Audio::HeaderResult Audio::parseHeaderLine(ps_ptr<char> name, ps_ptr<char> value
         return HeaderResult::Continue;
     }
 
-    else if (name.equals_icase("server:")) {
-        info(*this, Audio::evt_info, "{}; {}", name, value);
+    else if (name.equals_icase("server")) {
+        info(*this, Audio::evt_info, "{}: {}", name, value);
         return HeaderResult::Continue;
     }
 
@@ -5055,7 +5055,7 @@ bool Audio::initializeDecoder() {
     if (type) {
         m_decoder = createDecoder(type);
         if (!m_decoder || !m_decoder->init(m_outbuffSize)) {
-            AUDIO_LOG_ERROR("The {Decoder could not be initialized", type);
+            AUDIO_LOG_ERROR("The {} decoder could not be initialized", type);
             stopSong();
             return false;
         }

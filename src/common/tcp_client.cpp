@@ -184,7 +184,7 @@ bool TCP_Client::applySocketOptions() {
     // Without TCP_NODELAY, the stack aggregates short request headers and delays them by up to 200 ms
     int flag = 1;
     if (lwip_setsockopt(m_fd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag)) < 0) { //
-        AUDIO_LOG_ERROR("SO_SNDTIMEO failed, errno {}", errno);
+        AUDIO_LOG_ERROR("TCP_NODELAY failed, errno {}", errno);
     }
 
     return true;
@@ -332,7 +332,7 @@ int TCP_ClientSecure::print(const char* str) {
         }
 
         if (!m_fatalError) { //
-            AUDIO_LOG_ERROR("send failed, errno {}", errno);
+            AUDIO_LOG_ERROR("TLS send error, mbedtls -0x{:04x}", -rc);
         }
         m_fatalError = true;
         return -1;
