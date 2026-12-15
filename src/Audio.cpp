@@ -3380,11 +3380,11 @@ void Audio::loop() {
                     httpPrint(host.get());
                     m_dataMode = HTTP_RESPONSE_HEADER;
                 } else { // host == NULL means connect to m3u8 URL
-                    if (m_lVar.no_host_timer > millis()) {
+                    if (m_lVar.no_host_timer && millis() - m_lVar.no_host_timer < 10000) {
                         // AUDIO_LOG_DEBUG("wait");
                         break;
                     }
-                    if (m_f_stream) m_lVar.no_host_timer = millis() + 10000;
+                    if (m_f_stream) m_lVar.no_host_timer = millis() | 1; // time of this request, 0 = none yet
                     httpPrint(m_m3u8_host.get());
                     m_dataMode = HTTP_RESPONSE_HEADER; // we have a new playlist now
                 }
@@ -3415,7 +3415,7 @@ bool Audio::readPlayListData() {
     uint32_t     t = millis();
 
     auto detectTimeout = [&](uint32_t t, ps_ptr<char> l) -> bool {
-        if (t + 2000 < millis()) {
+        if (millis() - t > 2000) {
             AUDIO_LOG_WARN("Timeout while readPlayListData, {}", l);
             if (m_f_chunked) getChunkSize(0, true);
             return true;
@@ -6022,12 +6022,12 @@ int32_t Audio::audioFileRead() {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t Audio::audioFileRead(uint16_t timeout_ms) {
     int32_t  res = -1;
-    uint32_t timeout = millis() + timeout_ms;
+    uint32_t start = millis();
 
     while (true) {
         res = audioFileRead();
         if (res >= 0) break;
-        if (timeout < millis()) {
+        if (millis() - start > timeout_ms) {
             AUDIO_LOG_ERROR("timeout");
             return -1;
         }
@@ -6065,14 +6065,14 @@ int32_t Audio::audioFileRead(uint8_t* buff, size_t len) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int32_t Audio::audioFileRead(uint8_t* buff, size_t len, uint16_t timeout_ms) {
 
-    uint32_t timeout = millis() + timeout_ms;
+    uint32_t start = millis();
     int32_t  bytes_has_read = 0;
     uint8_t  cnt = 0;
     while (bytes_has_read < len) {
         int32_t res = audioFileRead(buff + bytes_has_read, len - bytes_has_read);
         if (res <= 0) { vTaskDelay(10 / portTICK_PERIOD_MS); }
         if (res > 0) { bytes_has_read += res; }
-        if (timeout < millis()) {
+        if (millis() - start > timeout_ms) {
             AUDIO_LOG_ERROR("timeout, len: {} != bytes_has_read: {}", len, bytes_has_read);
             return -1;
         }
@@ -6481,7 +6481,7 @@ int32_t Audio::getI2sPort() {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::gain_ramp() {
     static uint32_t t = millis();
-    if (t + 50 > millis()) { return; }
+    if (millis() - t < 50) { return; }
     t = millis();
 
     settings.VOL_FADING_SPEED = std::clamp(settings.VOL_FADING_SPEED, (uint8_t)1, (uint8_t)100);
@@ -7267,7 +7267,7 @@ int32_t Audio::getChunkSize(uint16_t* readedBytes, bool first) {
 
     AUDIO_LOG_DEBUG("chunkSize {}", chunkSize);
     if (chunkSize == -1) {
-        if (m_gchs.timeStamp + 3000 < millis()) {
+        if (millis() - m_gchs.timeStamp > 3000) {
             AUDIO_LOG_WARN("timeout while get next chunkSize");
             m_gchs.timeStamp = millis();
         }
@@ -7428,7 +7428,7 @@ bool Audio::streamDetection(uint32_t bytesAvail) {
     }
 
     // Low buffer for 2 seconds?
-    if (m_sdet.cnt_slow && m_sdet.tmr_slow + 2000 < millis()) {
+    if (m_sdet.cnt_slow && millis() - m_sdet.tmr_slow > 2000) {
 
         m_sdet.tmr_slow = millis();
 
@@ -7955,8 +7955,7 @@ void Audio::performAudioTask() {
         xSemaphoreTake(mutex_audioTask, 0.3 * configTICK_RATE_HZ);
         playAudioData();
         xSemaphoreGive(mutex_audioTask);
-        if (m_gain_ramp_timer + 1000 < millis()) m_gain_ramp_timer = millis(); // if millis() overflow
-        if (m_gain_ramp_timer + 50 <= millis()) {
+        if (millis() - m_gain_ramp_timer >= 50) {
             gain_ramp();
             m_gain_ramp_timer = millis();
         }

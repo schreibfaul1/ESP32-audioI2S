@@ -1109,7 +1109,7 @@ int32_t MP3Decoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf) 
         }
     }
 
-    if (m_invalid_frame.start == true && m_invalid_frame.timer + 3000 > millis()) m_invalid_frame.start = false;
+    if (m_invalid_frame.start == true && millis() - m_invalid_frame.timer < 3000) m_invalid_frame.start = false;
 
     if (frameLen <= 0) {
         int skip = abs(frameLen);
@@ -1124,8 +1124,8 @@ int32_t MP3Decoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf) 
                 m_invalid_frame.count2 = 0;
             } else {
                 m_invalid_frame.count1++;
-                if (m_invalid_frame.start && m_invalid_frame.timer + 1000 < millis()) { m_invalid_frame.count2++; }
-                if (m_invalid_frame.start && m_invalid_frame.timer + 2000 < millis()) {
+                if (m_invalid_frame.start && millis() - m_invalid_frame.timer > 1000) { m_invalid_frame.count2++; }
+                if (m_invalid_frame.start && millis() - m_invalid_frame.timer > 2000) {
                     if (m_invalid_frame.count1 > 5 && m_invalid_frame.count2 > 5) {
                         // network error
                         m_invalid_frame.start = false;
