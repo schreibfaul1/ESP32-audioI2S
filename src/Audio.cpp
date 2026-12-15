@@ -4922,6 +4922,16 @@ bool Audio::parseHttpResponseHeader() { // this is the response to a GET / reque
             case HeaderResult::Continue: break;
             case HeaderResult::ContentTypeSeen: ct_seen = true; break;
             case HeaderResult::Redirect:
+                if (redirectUrl.starts_with("/") && m_currentHost.valid()) { // Location without a server name: same server, e.g. /live/stream.mp3
+                    auto         cur = dismantle_host(m_currentHost.get());
+                    ps_ptr<char> absUrl;
+                    if (redirectUrl.starts_with("//")) {
+                        absUrl.assignf("{}:{}", cur.ssl ? "https" : "http", redirectUrl);
+                    } else {
+                        absUrl.assignf("{}://{}{}", cur.ssl ? "https" : "http", cur.rqh_host, redirectUrl);
+                    }
+                    redirectUrl.clone_from(absUrl);
+                }
                 if (redirectUrl.starts_with("http")) {
                     m_client->stop();
                     httpPrint(redirectUrl.c_get());
