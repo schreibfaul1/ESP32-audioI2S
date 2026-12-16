@@ -196,6 +196,7 @@ bool TCP_Client::connected() {
     uint8_t   dummy = 0;
     const int rc = lwip_recv(m_fd, &dummy, 1, MSG_DONTWAIT | MSG_PEEK);
     if (rc > 0) return true;
+    if (rc == 0) return false; // the peer closed the connection and everything has been read
 
     switch (errno) {
         case ENOTCONN:
@@ -262,6 +263,7 @@ void TCP_ClientSecure::stop() {
     esp_tls_conn_destroy(m_tls);
     m_tls = nullptr;
     m_fatalError = false;
+    m_peerClosed = false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int TCP_ClientSecure::available() {
@@ -278,6 +280,7 @@ int TCP_ClientSecure::available() {
         m_fatalError = true;
         return 0;
     }
+    if (rc == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) m_peerClosed = true;
 
     return static_cast<int>(mbedtls_ssl_get_bytes_avail(ssl));
 }
@@ -298,6 +301,7 @@ int TCP_ClientSecure::read(uint8_t* buf, size_t len) {
     if (rc > 0) return static_cast<int>(rc);
 
     if (rc == 0 || rc == ESP_TLS_ERR_SSL_WANT_READ || rc == ESP_TLS_ERR_SSL_WANT_WRITE || rc == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) { //
+        if (rc == 0 || rc == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) m_peerClosed = true; // end of the connection, not "no data yet"
         return 0;
     }
     if (!m_fatalError) { //
@@ -347,6 +351,6 @@ void TCP_ClientSecure::setTimeout(uint32_t ms) { //
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 bool TCP_ClientSecure::connected() { //
-    return m_tls != nullptr && !m_fatalError;
+    return m_tls != nullptr && !m_fatalError && !m_peerClosed;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

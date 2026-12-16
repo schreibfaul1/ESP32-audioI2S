@@ -98,6 +98,7 @@ class TCP_ClientSecure : public Network_Client {
     uint32_t m_timeoutMs = 250;    ///< Zeitgrenze für Lesen und Schreiben in Millisekunden
     esp_tls* m_tls = nullptr;      ///< esp-tls-Handle, nullptr wenn keine Verbindung offen ist
     bool     m_fatalError = false; ///< true nach einem harten TLS-Fehler, connected() meldet dann false
+    bool     m_peerClosed = false; ///< true, wenn die Gegenseite die Verbindung geschlossen hat, connected() meldet dann false
 
   public:
     TCP_ClientSecure() = default;
