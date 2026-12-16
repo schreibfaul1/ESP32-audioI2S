@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1r                                                                                                                         ";
-/*  Updated on: Dec 14, 2026
+    Version 4.0.1s                                                                                                                         ";
+/*  Updated on: Dec 16, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -476,6 +476,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
         rqh.append(authorization);
         rqh.append("\r\n");
     }
+    rqh.append("Range: bytes=0-\r\n");
     rqh.append("Accept-Encoding: identity;q=1,*;q=0\r\n");
     rqh.append("Connection: keep-alive\r\n\r\n");
 
