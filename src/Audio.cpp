@@ -6867,7 +6867,7 @@ void Audio::IIR_calculateCoefficients() { // Infinite Impulse Response (IIR) fil
     float total_boost_db = fmax(fmax(fmax(0, m_audio_items.gain_ls_db), m_audio_items.gain_peq_db), m_audio_items.gain_hs_db); // dynamic headroom
     m_audio_items.pre_gain = powf(10.0, -total_boost_db / 20);
 
-    auto dsps_biquad_gen_peakingEQ_f32 = [&](float* c, float f, int8_t g, const float Q) -> void {
+    auto dsps_biquad_gen_peakingEQ_f32 = [&](float* c, float f, float g, const float Q) -> void {
         float A = powf(10.0f, g / 40.0f);
         float w0 = 2.0f * M_PI * f;
         float cw = cosf(w0);
