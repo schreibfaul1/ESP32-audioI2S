@@ -252,8 +252,21 @@ bool TCP_ClientSecure::connect(const char* host, uint16_t port, uint32_t timeout
     const int flags = lwip_fcntl(fd, F_GETFL, 0);
     lwip_fcntl(fd, F_SETFL, flags | O_NONBLOCK);
 
+    m_net.fd = fd;
+    mbedtls_ssl_set_bio(static_cast<mbedtls_ssl_context*>(esp_tls_get_ssl_context(m_tls)), &m_net, mbedtls_net_send, recvWholeHeader, nullptr);
+
     AUDIO_LOG_INFO("connected with {}:{}", host, port);
     return true;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// A record header that has arrived only in part stays in the socket until it is complete. The socket does not block, and with
+// CONFIG_MBEDTLS_DYNAMIC_BUFFER mbedtls reads the header into a temporary buffer: the part read before "no data yet" would be lost.
+int TCP_ClientSecure::recvWholeHeader(void* ctx, unsigned char* buf, size_t len) {
+    if (len <= TLS_RECORD_HEADER_LEN) {
+        int count = 0;
+        if (lwip_ioctl(static_cast<mbedtls_net_context*>(ctx)->fd, FIONREAD, &count) == 0 && count > 0 && static_cast<size_t>(count) < len) return MBEDTLS_ERR_SSL_WANT_READ;
+    }
+    return mbedtls_net_recv(ctx, buf, len);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void TCP_ClientSecure::stop() {
