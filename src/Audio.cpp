@@ -4730,7 +4730,7 @@ void Audio::playAudioData() {
 
         if (m_pad.bytesDecoded > 0) {
             InBuff.bytesWasRead(m_pad.bytesDecoded);
-            if (m_decoder->isAudioDecoding()) m_audioDataReadPtr += m_pad.bytesDecoded; // Just count the audio data
+            if (m_decoder && m_decoder->isAudioDecoding()) m_audioDataReadPtr += m_pad.bytesDecoded; // Just count the audio data (the decoder is gone when the song was stopped)
         }
     }
 exit:
@@ -5485,6 +5485,11 @@ void Audio::setDecoderItems() {
         AUDIO_LOG_ERROR("Num of channels must be 1 or 2, found {}", getChannels());
         stopSong();
     }
+
+    if (!m_decoder->getSampleRate()) { // the decoder rejected the rate: the I2S would keep the previous one and play at the wrong speed
+        AUDIO_LOG_ERROR("Sample rate not supported by the decoder");
+        stopSong();
+    }
     showCodecParams();
 
     // complete file items
@@ -5707,6 +5712,10 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     if (m_sbyt.f_setDecodeParamsOnce && m_validSamples) {
         m_sbyt.f_setDecodeParamsOnce = false;
         setDecoderItems();
+        if (!m_decoder) { // setDecoderItems() stopped the song (unsupported format), the decoder is gone
+            m_validSamples = 0;
+            return bytesDecoded;
+        }
     }
     samples_out = m_validSamples;
 
