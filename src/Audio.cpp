@@ -5711,6 +5711,7 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     samples_out = m_validSamples;
 
     if (m_validSamples) {
+        m_decodedSamples += m_validSamples;
         calculateAudioTime(bytesDecoded, samples_out);
         m_caSa.resampled = false; // newly decoded frame
         cacheSamples();
@@ -7975,7 +7976,14 @@ void Audio::performAudioTask() {
     int32_t dummy[2] = {0};
     if (m_decoder) {
         xSemaphoreTake(mutex_audioTask, 0.3 * configTICK_RATE_HZ);
-        playAudioData();
+        // one call decodes one frame; with short frames (Opus 2.5 or 5 ms) the delay of the task loop would limit the speed,
+        // so decode on until a DMA buffer's worth of samples is ready, the output is full or no new samples come
+        const uint32_t first = m_decodedSamples;
+        for (uint8_t i = 0; i < 8; i++) {
+            const uint32_t before = m_decodedSamples;
+            playAudioData();
+            if (m_validSamples || m_decodedSamples == before || m_decodedSamples - first >= settings.DMA_FRAME_NUM) break;
+        }
         xSemaphoreGive(mutex_audioTask);
         if (millis() - m_gain_ramp_timer >= 50) {
             gain_ramp();

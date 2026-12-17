@@ -446,6 +446,7 @@ class Audio {
     uint8_t        m_M4A_chConfig = 0;             // set in read_M4A_Header
     uint16_t       m_M4A_sampleRate = 0;           // set in read_M4A_Header
     int16_t        m_validSamples = 0;             //
+    uint32_t       m_decodedSamples = 0;           // counts decoded samples, performAudioTask() decodes short frames in groups
     int16_t        m_curSample = 0;                //
     uint16_t       m_dataMode = 0;                 // Statemaschine
     uint16_t       m_streamTitleHash = 0;          // remember streamtitle, ignore multiple occurence in metadata
