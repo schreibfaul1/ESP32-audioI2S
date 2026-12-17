@@ -3789,6 +3789,15 @@ uint16_t Audio::accomplish_m3u8_url() {
                                                       //  chunklist:  http://station.com/aaa/bbb/ddd.aac
                                                       //  result:     http://station.com/aaa/bbb/ddd.aac
             tmp = m_m3u8_host;
+            if (m_linesWithURL[i].starts_with("//")) { //  playlist:   https://station.com/aaa/bbb/xxx.m3u8
+                                                       //  chunklist:  //cdn.station.com/ccc/ddd.aac
+                                                       //  result:     https://cdn.station.com/ccc/ddd.aac
+                int idx = tmp.index_of(':');
+                tmp[idx + 1] = '\0';
+                tmp.append(m_linesWithURL[i].get());
+                m_linesWithURL[i].clone_from(tmp);
+                continue;
+            }
             if (m_linesWithURL[i][0] != '/') { //  playlist:   http://station.com/aaa/bbb/xxx.m3u8  // tmp
                                                //  chunklist:  ddd.aac                              // m_linesWithURL[i]
                                                //  result:     http://station.com/aaa/bbb/ddd.aac   // m_linesWithURL[i]
