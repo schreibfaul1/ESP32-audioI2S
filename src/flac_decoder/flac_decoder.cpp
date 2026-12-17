@@ -1196,7 +1196,7 @@ int8_t FlacDecoder::decodeFrame(uint8_t* inbuf, int32_t* bytesLeft) {
 
     const uint8_t neededChannels = (FLACMetadataBlock->numChannels == 2) ? 2 : 1;
     for (int32_t i = 0; i < neededChannels; i++) {
-        if (m_samplesBuffer[i].size() == m_numOfOutSamples) continue;
+        if (m_samplesBuffer[i].size() == m_numOfOutSamples * sizeof(int64_t)) continue; // size() is in bytes
         if (!m_samplesBuffer[i].calloc_array(m_numOfOutSamples, "m_samplesBuffer") || !m_samplesBuffer[i].valid()) {
             AUDIO_LOG_ERROR("not enough memory to allocate flacdecoder buffer {}, samples: {}", i, m_numOfOutSamples);
             m_samplesBuffer[i].reset();
