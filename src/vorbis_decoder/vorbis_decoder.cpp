@@ -519,7 +519,7 @@ int32_t VorbisDecoder::parseVorbisFirstPacket(uint8_t* inbuf, int16_t nBytes) { 
     }
     m_vorbisChannels = channels;
 
-    if (sampleRate < 4096 || sampleRate > 64000) {
+    if (sampleRate < 4096 || sampleRate > 96000) { // 192 kHz decodes slower than real time on an ESP32-S3; the output resamples to the I2S rate
         AUDIO_LOG_ERROR("Vorbis, sampleRate is not valid sr={}", sampleRate);
         return -1;
     }
