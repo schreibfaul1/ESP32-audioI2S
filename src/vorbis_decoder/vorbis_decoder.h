@@ -283,7 +283,7 @@ class VorbisDecoder : public Decoder {
     uint8_t  m_pageNr = 0;
     uint16_t m_oggHeaderSize = 0;
     uint8_t  m_vorbisChannels = 0;
-    uint16_t m_vorbisSamplerate = 0;
+    uint32_t m_vorbisSamplerate = 0;
     uint32_t m_vorbisBitRate = 0;
     uint32_t m_vorbis_segment_length = 0;
     uint32_t m_vorbisCurrentFilePos = 0;
