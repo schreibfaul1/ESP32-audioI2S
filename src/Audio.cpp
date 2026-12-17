@@ -5161,7 +5161,7 @@ bool Audio::parseContentType(ps_ptr<char> ct) {
     // Special cases for video/mp2t and audio/mp2t
     if (ct_val == CT_AAC && (ct == "video/mp2t" || ct == "audio/mp2t") && m_m3u8Codec == CODEC_MP3) { ct_val = CT_MP3; }
     // Special case for audio/mpegurl
-    if (ct_val == CT_M3U && ct == "audio/mpegurl" && m_expectedPlsFmt == FORMAT_M3U8) { ct_val = CT_M3U8; }
+    if (ct_val == CT_M3U && (ct == "audio/mpegurl" || ct == "audio/x-mpegurl") && m_expectedPlsFmt == FORMAT_M3U8) { ct_val = CT_M3U8; }
     // Special case for application/json
     if (ct_val == CT_TXT && ct == "application/json" && m_expectedPlsFmt == FORMAT_M3U8) { ct_val = CT_M3U8; }
 
