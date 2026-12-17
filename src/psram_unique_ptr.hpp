@@ -2151,7 +2151,7 @@ class ps_ptr {
         }
 
         // NaN and Infinity are not allowed
-        if (__builtin_isfinite(value)) {
+        if (!__builtin_isfinite(value)) {
             printf("[%s:%i]" ANSI_ESC_RED " toFloat: Non-finite value '%s'" ANSI_ESC_RESET "\n", __FILE__, __LINE__, str);
             return 0.0f;
         }
