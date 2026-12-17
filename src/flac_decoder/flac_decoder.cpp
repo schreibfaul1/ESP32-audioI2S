@@ -1005,7 +1005,6 @@ int8_t FlacDecoder::decodeNative(uint8_t* inbuf, int32_t* bytesLeft, int32_t* ou
             for (int32_t i = 0; i < blockSize; i++) {
                 int32_t val = *src++;
                 if (FLACMetadataBlock->bitsPerSample == 8) {
-                    val += 128;
                     outbuf[i * 2] = (val << 24);
                     outbuf[i * 2 + 1] = (val << 24);
                 } else if (FLACMetadataBlock->bitsPerSample == 16) {
@@ -1030,8 +1029,6 @@ int8_t FlacDecoder::decodeNative(uint8_t* inbuf, int32_t* bytesLeft, int32_t* ou
                 int32_t l = *left++;
                 int32_t r = *right++;
                 if (FLACMetadataBlock->bitsPerSample == 8) {
-                    l += 128;
-                    r += 128;
                     outbuf[i * 2] = (l << 24);
                     outbuf[i * 2 + 1] = (r << 24);
                 } else if (FLACMetadataBlock->bitsPerSample == 16) {
