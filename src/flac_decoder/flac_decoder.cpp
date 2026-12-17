@@ -821,7 +821,7 @@ int32_t FlacDecoder::decodeContinuedBuffer(int32_t* outbuf) {
 
     if (m_continued.remaining < 0) { m_continued.remaining = 0; }
 
-    AUDIO_LOG_INFO("filled {}, consumed {}", m_continued.remaining, consumed);
+    AUDIO_LOG_DEBUG("filled {}, consumed {}", m_continued.remaining, consumed);
 
     return ret;
 }
@@ -855,7 +855,7 @@ int32_t FlacDecoder::appendContinuedOggSegment(uint8_t* inbuf, int32_t* bytesLef
     *bytesLeft -= segmentLength;
     m_continued.remaining += segmentLength;
 
-    AUDIO_LOG_INFO("buffer filled 2 {}", m_continued.remaining);
+    AUDIO_LOG_DEBUG("buffer filled 2 {}", m_continued.remaining);
     m_continued.readOffset = 0;
     return FLAC_CONTINUE;
 }
@@ -865,7 +865,7 @@ int32_t FlacDecoder::startContinuedOggSegment(uint8_t* inbuf, int32_t* bytesLeft
     m_continued.remaining = segmentLength;
     *bytesLeft -= segmentLength;
     m_continued.waitingForContinuation = true;
-    AUDIO_LOG_INFO("buffer filled 1 {}", m_continued.remaining);
+    AUDIO_LOG_DEBUG("buffer filled 1 {}", m_continued.remaining);
     return FLAC_CONTINUE;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
