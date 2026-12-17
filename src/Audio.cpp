@@ -5135,6 +5135,7 @@ bool Audio::parseContentType(ps_ptr<char> ct) {
         {"application/hls+xml", CT_M3U8},
         {"application/x-mpegurl", CT_M3U8},
         {"application/octet-stream", CT_TXT},
+        {"binary/octet-stream", CT_TXT},
         {"application/asx", CT_TXT},
         {"video/asf", CT_TXT},
         {"text/html", CT_TXT},
