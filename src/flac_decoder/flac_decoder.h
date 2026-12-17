@@ -263,12 +263,17 @@ class FlacDecoder : public Decoder {
     int8_t   decodeLinearPredictiveCodingSubframe(int32_t lpcOrder, int32_t sampleDepth, uint8_t ch, int32_t* bytesLeft);
     int8_t   decodeResiduals(uint8_t warmup, uint8_t ch, int32_t* bytesLeft);
     void     restoreLinearPrediction(uint8_t ch, uint8_t shift, uint8_t sampleDepth);
+    int64_t  readSigned33(int32_t* bytesLeft);
     int32_t  FLAC_specialIndexOf(uint8_t* base, const char* str, int32_t baselen, bool exact = false);
 
     inline int32_t readSignedInt(int32_t nBits, int32_t* bytesLeft) {
         int32_t temp = readUint(nBits, bytesLeft) << (32 - nBits);
         temp = temp >> (32 - nBits); // The C++ compiler uses the sign bit to fill vacated bit positions
         return temp;
+    }
+    inline int64_t readSignedSample(int32_t nBits, int32_t* bytesLeft) { // like readSignedInt(), but up to 33 bits (side channel of 32-bit audio)
+        if (nBits <= 32) return readSignedInt(nBits, bytesLeft);
+        return readSigned33(bytesLeft);
     }
 };
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
