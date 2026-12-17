@@ -267,6 +267,7 @@ class Audio {
     bool                   readID3V1Tag();
     int32_t                newInBuffStart(int32_t resumeFilePos);
     bool                   streamDetection(uint32_t bytesAvail, bool serverClosed = false);
+    bool                   oggPageComplete(const uint8_t* data, size_t len);
     uint32_t               m4a_correctResumeFilePos();
     int32_t                ogg_correctResumeFilePos();
     int32_t                flac_correctResumeFilePos();
@@ -365,6 +366,7 @@ class Audio {
         bool         ANTI_AUTOMUTE = false;            // deactivate DAC Zero-Data-Detect-Mechanism, e.g. PCM510xA (after 1025 LRCKs with zero I2S)
         uint8_t      VOL_FADING_SPEED = 10;            // mute, volume fading 1 (fast) ... 100 (slow)
         uint32_t     BUFFER_TRESHOLD_HLS = UINT16_MAX; // Level at which the HLS-TS stream starts and is reloaded
+        uint16_t     OGG_STREAM_START_MS = 2000;       // an Ogg stream that brings less than 64 KB in this time (ms) starts after it
         bool         BT_SOURCE = false;                // activate Bluetooth source (only ESP32_S31)
         ps_ptr<char> BT_DEV_NANE = "";                 // set the name of your BT speaker;
         uint16_t     FILE_LOOP_COUNTER = 0;            // repeats local files n times
