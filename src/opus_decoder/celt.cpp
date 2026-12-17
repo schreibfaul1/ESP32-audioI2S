@@ -1605,7 +1605,11 @@ int32_t CeltDecoder::celt_decode_with_ec(int16_t* outbuf, int32_t frame_size) {
     unquant_fine_energy(start, end, oldBandE, fine_quant, C);
 
     c = 0;
-    do { OPUS_MOVE(decode_mem[c], decode_mem[c] + N, DECODE_BUFFER_SIZE - N + overlap / 2); } while (++c < CC);
+    do { // the history moves towards the start of the buffer, so a forward copy word by word is safe (memmove from the ROM copies byte by byte)
+        int32_t* dst = decode_mem[c];
+        const int32_t* src = decode_mem[c] + N;
+        for (int32_t i = 0; i < DECODE_BUFFER_SIZE - N + overlap / 2; i++) dst[i] = src[i];
+    } while (++c < CC);
 
     /* Decode fixed codebook */
     uint8_t* collapse_masks = m_collapse_masks_buf.get();
