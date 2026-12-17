@@ -682,23 +682,26 @@ class Audio {
 #define ANSI_ESC_CYAN    "\033[36m"
 #define ANSI_ESC_WHITE   "\033[37m"
 
+        // check the level first: a message that is not printed must not cost anything (some are in the decoders' per-frame paths)
+        const char* color = nullptr;
+        if (level == 1 && AUDIO_LOG_LEVEL >= 1) {
+            color = ANSI_ESC_RED;
+        } else if (level == 2 && AUDIO_LOG_LEVEL >= 2) {
+            color = ANSI_ESC_YELLOW;
+        } else if (level == 3 && AUDIO_LOG_LEVEL >= 3) {
+            color = ANSI_ESC_GREEN;
+        } else if (level == 4 && AUDIO_LOG_LEVEL >= 4) { // debug
+            color = ANSI_ESC_CYAN;
+        } else if (level == 5 && AUDIO_LOG_LEVEL >= 4) { // verbose
+            color = ANSI_ESC_WHITE;
+        } else
+            return;
+
         ps_ptr<char> logStr = path;
         while (logStr.contains("/")) { logStr.remove_before('/', false); }
         logStr.appendf(":{} {}] ", line, func ? func : "");
         logStr.insert("[", 0);
-
-        if (level == 1 && AUDIO_LOG_LEVEL >= 1) {
-            logStr.append(ANSI_ESC_RED);
-        } else if (level == 2 && AUDIO_LOG_LEVEL >= 2) {
-            logStr.append(ANSI_ESC_YELLOW);
-        } else if (level == 3 && AUDIO_LOG_LEVEL >= 3) {
-            logStr.append(ANSI_ESC_GREEN);
-        } else if (level == 4 && AUDIO_LOG_LEVEL >= 4) { // debug
-            logStr.append(ANSI_ESC_CYAN);
-        } else if (level == 5 && AUDIO_LOG_LEVEL >= 4) { // verbose
-            logStr.append(ANSI_ESC_WHITE);
-        } else
-            return;
+        logStr.append(color);
 
         int add_len = std::snprintf(nullptr, 0, fmt, std::forward<Args>(args)...);
         if (add_len > 0) {
