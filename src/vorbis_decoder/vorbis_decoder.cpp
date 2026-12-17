@@ -502,26 +502,26 @@ int32_t VorbisDecoder::parseVorbisFirstPacket(uint8_t* inbuf, int16_t nBytes) { 
 
     if (m_blocksizes[0] < 64) {
         AUDIO_LOG_ERROR("Vorbis, blocksize[0] too low {}", m_blocksizes[0]);
-        return -1;
+        return -100; // serious error, stop song
     }
     if (m_blocksizes[1] < m_blocksizes[0]) {
         AUDIO_LOG_ERROR("Vorbis, m_blocksizes[1] {} is smaller than m_blocksizes[0] {}", m_blocksizes[1], m_blocksizes[0]);
-        return -1;
+        return -100; // serious error, stop song
     }
     if (m_blocksizes[1] > 8192) {
         AUDIO_LOG_ERROR("Vorbis, m_blocksizes[1] is too big: {}", m_blocksizes[1]);
-        return -1;
+        return -100; // serious error, stop song
     }
 
     if (channels < 1 || channels > 2) {
         AUDIO_LOG_ERROR("Vorbis, nr of channels is not valid ch={}", channels);
-        return -1;
+        return -100; // serious error, stop song
     }
     m_vorbisChannels = channels;
 
-    if (sampleRate < 4096 || sampleRate > 64000) {
+    if (sampleRate < 4096 || sampleRate > 192000) {
         AUDIO_LOG_ERROR("Vorbis, sampleRate is not valid sr={}", sampleRate);
-        return -1;
+        return -100; // serious error, stop song
     }
     m_vorbisSamplerate = sampleRate;
 
