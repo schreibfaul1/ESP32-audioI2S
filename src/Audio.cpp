@@ -4418,6 +4418,7 @@ void Audio::processWebStreamTS() {
     m_pwsst.ts_packetStart = 0;
     m_pwsst.ts_packetLength = 0;
 nextRound:
+    m_pwsst.f_nextRound = false;                     // set again by a packet read in this round; left over from an earlier round it made this function spin while the server sent nothing
     uint32_t availableBytes = m_client->available(); // available bytes in stream
 
     if (availableBytes) {
