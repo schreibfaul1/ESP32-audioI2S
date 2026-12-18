@@ -3408,6 +3408,7 @@ void Audio::loop() {
                 }
             case AUDIO_PLAYLISTDATA:
                 host = parsePlaylist_M3U8();
+                if (!m_f_running) break; // the playlist was refused
                 if (host.valid()) { // host contains the next playlist URL
                     httpPrint(host.get());
                     m_dataMode = HTTP_RESPONSE_HEADER;
@@ -3911,6 +3912,11 @@ ps_ptr<char> Audio::parsePlaylist_M3U8() {
         for (uint32_t i = 0; i < lines; i++) {
             // AUDIO_LOG_INFO("pl{} = {}", i, m_playlistContent[i].get());
             if (m_playlistContent[i].starts_with("#EXT-X-STREAM-INF:")) { f_haveRedirection = true; /*AUDIO_LOG_ERROR("we have a redirection");*/ }
+            if (m_playlistContent[i].starts_with("#EXT-X-MAP:")) { // fMP4 segments, their frames have no ADTS header
+                AUDIO_LOG_ERROR("HLS with fMP4 segments (EXT-X-MAP) not supported");
+                stopSong();
+                return {};
+            }
             if (addNextLine) {
                 if (m_playlistContent[i].starts_with("#EXT-X-PROGRAM-DATE-TIME:")) continue; // skip this line
                 addNextLine = false;

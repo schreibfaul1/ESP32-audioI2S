@@ -134,12 +134,11 @@ int32_t AACDecoder::decode(uint8_t* inbuf, int32_t* bytesLeft, int32_t* outbuf) 
 
             uint8_t specificInfo[2];
             createAudioSpecificConfig(specificInfo, m_aacProfile, m_neaacdec->get_sr_index(m_aacSamplerate), m_aacChannels);
-            int8_t err = m_neaacdec->NeAACDecInit2(m_hAac, specificInfo, 2, &m_aacSamplerate, &m_aacChannels);
-            (void)err;
+            if (m_neaacdec->NeAACDecInit2(m_hAac, specificInfo, 2, &m_aacSamplerate, &m_aacChannels) < 0) return AAC_ERR;
         } else {
             m_neaacdec->NeAACDecSetConfiguration(m_hAac, m_conf);
-            int8_t err = m_neaacdec->NeAACDecInit(m_hAac, inbuf, *bytesLeft, &m_aacSamplerate, &m_aacChannels);
-            (void)err;
+            // a failed init leaves the decoder without a filter bank, decoding would crash: try again at the next sync word
+            if (m_neaacdec->NeAACDecInit(m_hAac, inbuf, *bytesLeft, &m_aacSamplerate, &m_aacChannels) < 0) return AAC_ERR;
         }
         m_f_firstCall = true;
     }
