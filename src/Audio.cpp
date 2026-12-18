@@ -4747,6 +4747,7 @@ std::vector<ps_ptr<char>> Audio::readHeader() {
 
     const uint32_t start = millis();
     uint32_t       tail = 0; // the last four bytes read, to find the end of the header also when the buffer is full
+    size_t         overflow = 0; // bytes read after the buffer was full
 
     while (true) { // read the header first and store it in m_httpRespHdrBuff
         int c = audioFileRead();
@@ -4766,6 +4767,11 @@ std::vector<ps_ptr<char>> Audio::readHeader() {
         } else if (pos == m_httpRespHdrBuff.size() - 1) { // header longer than the buffer: read on to its end, so that the stream data starts in the right place
             AUDIO_LOG_WARN("responseHeaderline overflow");
             pos++;
+        } else if (++overflow > 4 * m_httpRespHdrBuff.size()) { // this is not a header, and reading on would never give the other tasks a turn
+            AUDIO_LOG_ERROR("no end of the response header");
+            m_client->stop();
+            hdr_lines.clear();
+            return hdr_lines;
         }
         if (tail == 0x0D0A0D0A || (tail & 0xFFFF) == 0x0A0A) break;
     }
