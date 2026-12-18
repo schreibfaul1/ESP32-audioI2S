@@ -3553,6 +3553,7 @@ exit:
     m_playlistContent.clear();
     m_playlistContent.shrink_to_fit();
     getChunkSize(0, true);
+    m_client->stop(); // the rest of the playlist may still be on its way, the next response must not be read behind it
     return false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
