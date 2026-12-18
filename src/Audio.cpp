@@ -3394,9 +3394,14 @@ void Audio::loop() {
                 }
                 break;
             case AUDIO_PLAYLISTINIT:
-                if (readPlayListData())
+                if (readPlayListData()) {
+                    m_lVar.pl_errors = 0;
                     break;
-                else { // readPlayListData == false means connect to m3u8 URL
+                } else if (++m_lVar.pl_errors == 3) { // asking again and again would not end
+                    AUDIO_LOG_ERROR("the playlist could not be read");
+                    stopSong();
+                    break;
+                } else { // readPlayListData == false means connect to m3u8 URL
                     httpPrint(m_m3u8_host.get());
                     m_dataMode = HTTP_RESPONSE_HEADER; // we have a new playlist now
                     break;
@@ -3579,6 +3584,7 @@ exit:
     m_playlistContent.clear();
     m_playlistContent.shrink_to_fit();
     getChunkSize(0, true);
+    m_client->stop(); // the rest of the playlist may still be on its way, the next response must not be read behind it
     return false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
@@ -4773,6 +4779,7 @@ std::vector<ps_ptr<char>> Audio::readHeader() {
 
     const uint32_t start = millis();
     uint32_t       tail = 0; // the last four bytes read, to find the end of the header also when the buffer is full
+    size_t         overflow = 0; // bytes read after the buffer was full
 
     while (true) { // read the header first and store it in m_httpRespHdrBuff
         int c = audioFileRead();
@@ -4792,6 +4799,11 @@ std::vector<ps_ptr<char>> Audio::readHeader() {
         } else if (pos == m_httpRespHdrBuff.size() - 1) { // header longer than the buffer: read on to its end, so that the stream data starts in the right place
             AUDIO_LOG_WARN("responseHeaderline overflow");
             pos++;
+        } else if (++overflow > 4 * m_httpRespHdrBuff.size()) { // this is not a header, and reading on would never give the other tasks a turn
+            AUDIO_LOG_ERROR("no end of the response header");
+            m_client->stop();
+            hdr_lines.clear();
+            return hdr_lines;
         }
         if (tail == 0x0D0A0D0A || (tail & 0xFFFF) == 0x0A0A) break;
     }
