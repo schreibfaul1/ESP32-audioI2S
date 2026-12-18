@@ -70,6 +70,9 @@ class TCP_Client : public Network_Client {
 
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
     bool connect(const char* host, uint16_t port, uint32_t timeoutMs) override;
+    // ———————————————————————————————————————————————————————————————————————————————————————————————
+    /// hands the open socket to the caller, who closes it from then on; SOCKET_INVALID when there is none
+    int release();
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
     void stop() override;
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -109,7 +112,11 @@ class TCP_ClientSecure : public Network_Client {
     bool     m_peerClosed = false; ///< true, wenn die Gegenseite die Verbindung geschlossen hat, connected() meldet dann false
     mbedtls_net_context m_net = {SOCKET_INVALID}; ///< socket of the TLS connection, for the receive callback
 
+    char     m_proxyHost[64] = ""; ///< HTTP proxy to connect through, empty for a direct connection
+    uint16_t m_proxyPort = 3128;
+
     static int recvWholeHeader(void* ctx, unsigned char* buf, size_t len);
+    int        openTunnel(const char* host, uint16_t port, uint32_t timeoutMs);
 
   public:
     TCP_ClientSecure() = default;
@@ -138,6 +145,10 @@ class TCP_ClientSecure : public Network_Client {
     bool connected() override;
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
     void setCertCheck(CertCheck mode) { m_certCheck = mode; }
+    // ———————————————————————————————————————————————————————————————————————————————————————————————
+    /// An HTTP proxy for the connections that follow: a CONNECT request opens a tunnel through it, and the TLS handshake and the
+    /// certificate check are with the server itself. nullptr or an empty host: connect directly.
+    void setProxy(const char* host, uint16_t port);
 
   private:
     bool connectOnce(const char* host, uint16_t port, uint32_t timeoutMs, bool verify, bool* certRefused);

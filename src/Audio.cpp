@@ -256,6 +256,42 @@ void Audio::setRequestPolicy(const RequestPolicy& policy) {
     m_policy.rangeOnFirst = policy.rangeOnFirst;
     m_policy.rangeOnFollowUp = policy.rangeOnFollowUp;
     clientsecure.setCertCheck(policy.certCheck);
+
+    // The proxy, written as programs usually write one: "http://host:port". The scheme says what kind of proxy it is; only an
+    // HTTP proxy is known here, and that is also what an address without a scheme means. Without a port: 3128.
+    const char* proxy = policy.proxy;
+    if (proxy && strncmp(proxy, "http://", 7) == 0) {
+        proxy += 7;
+    } else if (proxy && strstr(proxy, "://")) {
+        AUDIO_LOG_ERROR("The proxy {} is of a kind that is not supported, streams connect directly", proxy);
+        proxy = nullptr;
+    }
+    copy(m_policy.proxyHost, proxy);
+    m_policy.proxyPort = PROXY_PORT;
+    if (m_policy.proxyHost.valid()) {
+        int slash = m_policy.proxyHost.index_of('/');
+        if (slash >= 0) m_policy.proxyHost.get()[slash] = '\0';
+        int colon = m_policy.proxyHost.last_index_of(':');
+        if (colon > 0) {
+            m_policy.proxyPort = static_cast<uint16_t>(atoi(m_policy.proxyHost.get() + colon + 1));
+            m_policy.proxyHost.get()[colon] = '\0';
+        }
+    }
+    clientsecure.setProxy(m_policy.proxyHost.c_get(), m_policy.proxyPort);
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+bool Audio::connectClient(const char* host, uint16_t port) {
+    // Connects m_client to the stream's server. Through an HTTP proxy an http stream connects to the proxy instead, which is then
+    // asked with the whole address in the request line (see proxyPrefix); an https stream gets its tunnel in TCP_ClientSecure.
+    if (!m_f_ssl && m_policy.proxyHost.valid()) return m_client->connect(m_policy.proxyHost.get(), m_policy.proxyPort, m_timeout_ms);
+    return m_client->connect(host, port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+const char* Audio::proxyPrefix(const char* rqh_host) {
+    // what stands between "GET " and the path: nothing, or "http://host" when an HTTP proxy is asked for an http stream
+    if (m_f_ssl || !m_policy.proxyHost.valid()) return "";
+    m_policy.requestPrefix.assignf("http://{}", rqh_host);
+    return m_policy.requestPrefix.c_get();
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::appendPolicyHeaders(ps_ptr<char>& rqh, bool followUp) {
@@ -495,7 +531,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
 
     setDefaults();
 
-    rqh.assignf("GET /{}", path);
+    rqh.assignf("GET {}/{}", proxyPrefix(rqh_host.c_get()), path);
     rqh.append(" HTTP/1.1\r\n");
     rqh.appendf("Host: {}\r\n", rqh_host);
     rqh.append("Icy-MetaData:1\r\n");
@@ -521,7 +557,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
     timestamp = millis();
 
     info(*this, Audio::evt_info, "connect to: \"{}\" on port {} path \"/{}\"", hwoe.get(), port, path.get());
-    res = m_client->connect(hwoe.get(), port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
+    res = connectClient(hwoe.get(), port);
 
     m_expectedCodec = CODEC_NONE;
     m_expectedPlsFmt = FORMAT_NONE;
@@ -612,7 +648,7 @@ bool Audio::httpPrint(const char* host) {
         f_equal = false;
     }
 
-    rqh.assignf("GET /{}", path);
+    rqh.assignf("GET {}/{}", proxyPrefix(rqh_host.c_get()), path);
     rqh.append(" HTTP/1.1\r\n");
     rqh.appendf("Host: {}\r\n", rqh_host);
     rqh.append("Icy-MetaData:1\r\n");
@@ -638,7 +674,7 @@ bool Audio::httpPrint(const char* host) {
         }
         if (f_equal) info(*this, Audio::evt_info, "The host has disconnected, reconnecting");
 
-        if (!m_client->connect(hwoe.get(), port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms)) {
+        if (!connectClient(hwoe.get(), port)) {
             AUDIO_LOG_ERROR("connection lost {}", c_host.c_get());
             stopSong();
             return false;
@@ -736,7 +772,7 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
     else
         range.assignf("Range: bytes={}-{}\r\n", seek, seek + length);
 
-    rqh.assignf("GET /{} HTTP/1.1\r\n", path.get());
+    rqh.assignf("GET {}/{} HTTP/1.1\r\n", proxyPrefix(rqh_host.c_get()), path.get());
     rqh.appendf("Host: {}\r\n", rqh_host.get());
     rqh.append("Accept: */*\r\n");
     rqh.append("Accept-Encoding: identity;q=1,*;q=0\r\n");
@@ -755,7 +791,7 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
         m_client = &client;
     }
 
-    if (!m_client->connect(hwoe.get(), port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms)) {
+    if (!connectClient(hwoe.get(), port)) {
         AUDIO_LOG_ERROR("connection lost {}", c_host.c_get());
         stopSong();
         return false;
