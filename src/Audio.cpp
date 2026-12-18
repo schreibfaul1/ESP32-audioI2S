@@ -196,6 +196,7 @@ void Audio::setDefaults() {
     m_f_eof = false;
     m_f_ID3v1TagFound = false;
     m_f_lockInBuffer = false;
+    m_f_stopRequested = false;
     m_f_acceptRanges = false;
     m_f_connectionClose = false;
     m_f_allDataReceived = false;
@@ -3033,6 +3034,7 @@ size_t Audio::process_m3u8_ID3_Header(uint8_t* packet) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t Audio::stopSong() {
     m_f_lockInBuffer = true; // wait for the decoding to finish, prevent new decoding
+    m_f_stopRequested = false;
 
     uint32_t currTime = getAudioCurrentTime();
     bool     ownMutex = (xTaskGetCurrentTaskHandle() == m_audioTaskHandle); // called from audioTask? yes --> ignore the semaphore
@@ -3340,6 +3342,10 @@ void Audio::playChunk() {
 void Audio::loop() {
 
     get_info();
+    if (m_f_stopRequested) {
+        m_f_stopRequested = false;
+        stopSong();
+    }
     if (!m_f_running) return;
 
     if (m_f_firstLoop) {
@@ -4679,10 +4685,10 @@ void Audio::processWebStreamHLS() {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::playAudioData() {
 
-    if (m_f_eof || m_f_lockInBuffer || !m_f_stream) {
+    if (m_f_eof || m_f_lockInBuffer || !m_f_stream || m_f_stopRequested) {
         vTaskDelay(1 / portTICK_PERIOD_MS);
         return;
-    } // guard, stream not ready or eof reached or InBuff is locked or not running
+    } // guard, stream not ready or eof reached or InBuff is locked or not running or about to be stopped
     if (SamplesBuff.bufferFilled()) { playChunk(); } // guard, play samples first
 
     if (m_validSamples) {
@@ -5504,12 +5510,14 @@ void Audio::setDecoderItems() {
 
     if (getBitsPerSample() != 8 && getBitsPerSample() != 16 && getBitsPerSample() != 24 && getBitsPerSample() != 32) {
         AUDIO_LOG_ERROR("Bits per sample must be 8, 16, 24 or 32 found {}", getBitsPerSample());
-        stopSong();
+        m_f_stopRequested = true; // this is the decoding task: stopSong() here would close the connection under a loop() that is reading from it
+        return;
     }
 
     if (getChannels() != 1 && getChannels() != 2) {
         AUDIO_LOG_ERROR("Num of channels must be 1 or 2, found {}", getChannels());
-        stopSong();
+        m_f_stopRequested = true; // this is the decoding task: stopSong() here would close the connection under a loop() that is reading from it
+        return;
     }
     showCodecParams();
 
@@ -5733,6 +5741,10 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     if (m_sbyt.f_setDecodeParamsOnce && m_validSamples) {
         m_sbyt.f_setDecodeParamsOnce = false;
         setDecoderItems();
+        if (m_f_stopRequested) { // setDecoderItems() has refused the stream
+            m_validSamples = 0;
+            return 0;
+        }
     }
     samples_out = m_validSamples;
 
