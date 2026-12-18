@@ -126,6 +126,28 @@ class Audio {
 #endif
 
     void        setConnectionTimeout(uint16_t timeout_ms, uint16_t timeout_ms_ssl);
+
+    // How the library asks a server for a stream. These choices used to be fixed in the code and changed from release to
+    // release; servers differ in what they want, so the application can now say it. Every text may be nullptr.
+    using CertCheck = TCP_ClientSecure::CertCheck; // VERIFY, NONE, LOG
+    struct RequestPolicy {
+        const char* userAgent;         // User-Agent of the first request
+        const char* userAgentFollowUp; // of the requests that follow (after a redirect, playlist entries, HLS); nullptr = same as userAgent
+        const char* userAgentRetry;    // tried once when the answer is an HTML page instead of a stream; nullptr = no second try
+        bool        rangeOnFirst;      // send "Range: bytes=0-" with the first request
+        bool        rangeOnFollowUp;   // ... and with the requests that follow
+        const char* extraHeaders;      // complete lines for every request, e.g. "Referer: https://example.org/\r\n"; nullptr = none
+        CertCheck   certCheck;         // how an https server's certificate is checked
+    };
+    static constexpr const char* UA_BROWSER = "Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0.0.0 Safari/537.36";
+    static constexpr const char* UA_VLC = "VLC/3.0.21 LibVLC/3.0.21 AppleWebKit/537.36 (KHTML, like Gecko)";
+    // What the library does when nothing is set (as before this option existed)
+    static constexpr RequestPolicy POLICY_CURRENT = {UA_BROWSER, nullptr, UA_VLC, false, true, nullptr, CertCheck::VERIFY};
+    // Release 4.0.0: every request after the first one as VLC, Range only in the first request, certificates not checked
+    static constexpr RequestPolicy POLICY_V4_0_0 = {UA_BROWSER, UA_VLC, nullptr, true, false, nullptr, CertCheck::NONE};
+    // Release 4.0.1: browser User-Agent throughout, VLC only as the second try, Range only in the first request
+    static constexpr RequestPolicy POLICY_V4_0_1 = {UA_BROWSER, nullptr, UA_VLC, true, false, nullptr, CertCheck::NONE};
+    void        setRequestPolicy(const RequestPolicy& policy);
     bool        setAudioPlayTime(uint16_t sec);
     bool        setTimeOffset(int sec);
     bool        setPinout(uint8_t BCLK, uint8_t LRC, uint8_t DOUT, int8_t MCLK = I2S_GPIO_UNUSED);
@@ -182,6 +204,7 @@ class Audio {
     void                      latinToUTF8(ps_ptr<char>& buff, bool UTF8check = true);
     void                      htmlToUTF8(char* str);
     void                      setDefaults(); // free buffers and set defaults
+    void                      appendPolicyHeaders(ps_ptr<char>& rqh, bool followUp);
     int32_t                   audioFileRead();
     int32_t                   audioFileRead(uint16_t timeout_ms);
     int32_t                   audioFileRead(uint8_t* buff, size_t len);
@@ -511,6 +534,14 @@ class Audio {
     bool     m_f_connectionClose = false;       // set in parseHeaderLine
     bool     m_f_i2s_channel_enabled = false;   // true if enabled
     bool     m_f_alternative_user_agent = false;
+    struct { // a copy of the application's RequestPolicy (its texts need not outlive the call)
+        ps_ptr<char> userAgent;
+        ps_ptr<char> userAgentFollowUp;
+        ps_ptr<char> userAgentRetry;
+        ps_ptr<char> extraHeaders;
+        bool         rangeOnFirst = false;
+        bool         rangeOnFollowUp = true;
+    } m_policy;
     uint32_t m_audioCurrentTime = 0; // seconds
     uint32_t m_audioDataStart = 0;   // in bytes
     uint32_t m_gain_ramp_timer = 0;  //

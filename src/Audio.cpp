@@ -67,6 +67,8 @@ Audio::Audio(uint8_t i2sPort) : bt_source(this, &Audio::bt_info_callback) {
     m_i2s_items.i2s_num = i2sPort; // i2s port number
 
     i2s_event_callbacks_t cbs = {};
+
+    setRequestPolicy(POLICY_CURRENT);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 Audio::~Audio() {
@@ -236,6 +238,38 @@ void Audio::setDefaults() {
 void Audio::setConnectionTimeout(uint16_t timeout_ms, uint16_t timeout_ms_ssl) {
     if (timeout_ms) m_timeout_ms = timeout_ms;
     if (timeout_ms_ssl) m_timeout_ms_ssl = timeout_ms_ssl;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+void Audio::setRequestPolicy(const RequestPolicy& policy) {
+    // Takes effect with the next connecttohost(). The texts are copied.
+    auto copy = [](ps_ptr<char>& to, const char* from) {
+        if (from && from[0])
+            to.assign(from);
+        else
+            to.reset();
+    };
+    copy(m_policy.userAgent, policy.userAgent ? policy.userAgent : UA_BROWSER);
+    copy(m_policy.userAgentFollowUp, policy.userAgentFollowUp);
+    copy(m_policy.userAgentRetry, policy.userAgentRetry);
+    copy(m_policy.extraHeaders, policy.extraHeaders);
+    if (m_policy.extraHeaders.valid() && !m_policy.extraHeaders.ends_with("\r\n")) m_policy.extraHeaders.append("\r\n");
+    m_policy.rangeOnFirst = policy.rangeOnFirst;
+    m_policy.rangeOnFollowUp = policy.rangeOnFollowUp;
+    clientsecure.setCertCheck(policy.certCheck);
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+void Audio::appendPolicyHeaders(ps_ptr<char>& rqh, bool followUp) {
+    // the part of a request that the RequestPolicy decides: Range, User-Agent and the application's own lines
+    const char* user_agent = m_policy.userAgent.c_get();
+    if (followUp && m_policy.userAgentFollowUp.valid()) user_agent = m_policy.userAgentFollowUp.c_get();
+    if (followUp && m_f_alternative_user_agent && m_policy.userAgentRetry.valid()) user_agent = m_policy.userAgentRetry.c_get();
+
+    bool range = followUp ? m_policy.rangeOnFollowUp : m_policy.rangeOnFirst;
+    if (m_policy.extraHeaders.valid() && m_policy.extraHeaders.index_of_icase("range:") >= 0) range = false; // the application sends its own
+    if (range) rqh.append("Range: bytes=0-\r\n");
+    rqh.append("Accept: */*\r\n");
+    rqh.appendf("User-Agent: {}\r\n", user_agent);
+    if (m_policy.extraHeaders.valid()) rqh.append(m_policy.extraHeaders.c_get());
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
@@ -418,8 +452,6 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
         return false;
     } // max length in Chrome DevTools
 
-    const char* user_agent = "Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0.0.0 Safari/537.36";
-
     bool     res = false;   // return value
     uint16_t port = 0;      // port number
     uint16_t authLen = 0;   // length of authorization
@@ -469,8 +501,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
     rqh.append("Icy-MetaData:1\r\n");
     rqh.append("Pragma: no-cache\r\n");
     rqh.append("Cache-Control: no-cache\r\n");
-    rqh.append("Accept: */*\r\n");
-    rqh.appendf("User-Agent: {}\r\n", user_agent);
+    appendPolicyHeaders(rqh, false);
     if (authLen > 0) {
         rqh.append("Authorization: Basic ");
         rqh.append(authorization);
@@ -581,18 +612,13 @@ bool Audio::httpPrint(const char* host) {
         f_equal = false;
     }
 
-    const char* user_agent = "Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0.0.0 Safari/537.36";
-    if (m_f_alternative_user_agent) user_agent = "VLC/3.0.21 LibVLC/3.0.21 AppleWebKit/537.36 (KHTML, like Gecko)";
-
     rqh.assignf("GET /{}", path);
     rqh.append(" HTTP/1.1\r\n");
     rqh.appendf("Host: {}\r\n", rqh_host);
     rqh.append("Icy-MetaData:1\r\n");
     rqh.append("Pragma: no-cache\r\n");
     rqh.append("Cache-Control: no-cache\r\n");
-    rqh.append("Range: bytes=0-\r\n");
-    rqh.append("Accept:*/*\r\n");
-    rqh.appendf("User-Agent: {}\r\n", user_agent);
+    appendPolicyHeaders(rqh, true);
     rqh.append("Accept-Encoding: identity;q=1,*;q=0\r\n");
     rqh.append("Connection: keep-alive\r\n\r\n");
 
@@ -4974,7 +5000,7 @@ lastToDo:
         // AUDIO_LOG_INFO("now parse playlist");
     } else {
         if (m_content_type == "text/html") { // SHOUTcast http://server1.chilltrax.com:9000/
-            if (!m_f_alternative_user_agent) {
+            if (!m_f_alternative_user_agent && m_policy.userAgentRetry.valid()) {
                 m_f_alternative_user_agent = true;
                 m_client->stop();
                 AUDIO_LOG_INFO("The http-request was unsuccessful; use a different User-Agent");
