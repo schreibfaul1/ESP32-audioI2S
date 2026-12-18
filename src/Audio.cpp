@@ -3368,9 +3368,14 @@ void Audio::loop() {
                 }
                 break;
             case AUDIO_PLAYLISTINIT:
-                if (readPlayListData())
+                if (readPlayListData()) {
+                    m_lVar.pl_errors = 0;
                     break;
-                else { // readPlayListData == false means connect to m3u8 URL
+                } else if (++m_lVar.pl_errors == 3) { // asking again and again would not end
+                    AUDIO_LOG_ERROR("the playlist could not be read");
+                    stopSong();
+                    break;
+                } else { // readPlayListData == false means connect to m3u8 URL
                     httpPrint(m_m3u8_host.get());
                     m_dataMode = HTTP_RESPONSE_HEADER; // we have a new playlist now
                     break;
