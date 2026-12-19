@@ -15,7 +15,10 @@ AACDecoder::AACDecoder(Audio& audioRef) : Decoder(audioRef), audio(audioRef), m_
 bool AACDecoder::init(size_t outBuffSize) {
     m_hAac = m_neaacdec->NeAACDecOpen();
     m_conf = m_neaacdec->NeAACDecGetCurrentConfiguration(m_hAac);
-    if (m_conf) { m_conf->outputFormat = FAAD_FMT_32BIT; }
+    if (m_conf) {
+        m_conf->outputFormat = FAAD_FMT_32BIT;
+        m_conf->downMatrix = 1; // 5 and 5.1 channels are mixed down to stereo
+    }
 
     if (m_hAac && m_conf) m_f_decoderIsInit = true;
     m_f_firstCall = false;
@@ -78,6 +81,7 @@ int32_t AACDecoder::findSyncWord(uint8_t* buf, int32_t nBytes) {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint8_t AACDecoder::getChannels() {
+    if (m_aacChannels > 2 && m_frameInfo.channels == 2) return 2; // mixed down to stereo by the decoder
     return m_aacChannels;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

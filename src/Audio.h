@@ -534,6 +534,7 @@ class Audio {
     bool     m_f_decode_ready = false;          // if true data for decode are ready
     bool     m_f_eof = false;                   // end of file
     bool     m_f_lockInBuffer = false;          // lock inBuffer for manipulation
+    bool     m_f_stopRequested = false;         // the decoding task has refused the stream, loop() stops it
     bool     m_f_audioTaskIsDecoding = false;   //
     bool     m_f_acceptRanges = false;          //
     bool     m_f_reset_m3u8Codec = true;        // reset codec for m3u8 stream
