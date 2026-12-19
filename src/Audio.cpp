@@ -3822,6 +3822,15 @@ uint16_t Audio::accomplish_m3u8_url() {
                                                       //  chunklist:  http://station.com/aaa/bbb/ddd.aac
                                                       //  result:     http://station.com/aaa/bbb/ddd.aac
             tmp = m_m3u8_host;
+            if (m_linesWithURL[i].starts_with("//")) { //  playlist:   https://station.com/aaa/bbb/xxx.m3u8
+                                                       //  chunklist:  //cdn.station.com/ccc/ddd.aac
+                                                       //  result:     https://cdn.station.com/ccc/ddd.aac
+                int idx = tmp.index_of(':');
+                tmp[idx + 1] = '\0';
+                tmp.append(m_linesWithURL[i].get());
+                m_linesWithURL[i].clone_from(tmp);
+                continue;
+            }
             if (m_linesWithURL[i][0] != '/') { //  playlist:   http://station.com/aaa/bbb/xxx.m3u8  // tmp
                                                //  chunklist:  ddd.aac                              // m_linesWithURL[i]
                                                //  result:     http://station.com/aaa/bbb/ddd.aac   // m_linesWithURL[i]
@@ -5170,6 +5179,7 @@ bool Audio::parseContentType(ps_ptr<char> ct) {
         {"application/hls+xml", CT_M3U8},
         {"application/x-mpegurl", CT_M3U8},
         {"application/octet-stream", CT_TXT},
+        {"binary/octet-stream", CT_TXT},
         {"application/asx", CT_TXT},
         {"video/asf", CT_TXT},
         {"text/html", CT_TXT},
@@ -5195,7 +5205,7 @@ bool Audio::parseContentType(ps_ptr<char> ct) {
     // Special cases for video/mp2t and audio/mp2t
     if (ct_val == CT_AAC && (ct == "video/mp2t" || ct == "audio/mp2t") && m_m3u8Codec == CODEC_MP3) { ct_val = CT_MP3; }
     // Special case for audio/mpegurl
-    if (ct_val == CT_M3U && ct == "audio/mpegurl" && m_expectedPlsFmt == FORMAT_M3U8) { ct_val = CT_M3U8; }
+    if (ct_val == CT_M3U && (ct == "audio/mpegurl" || ct == "audio/x-mpegurl") && m_expectedPlsFmt == FORMAT_M3U8) { ct_val = CT_M3U8; }
     // Special case for application/json
     if (ct_val == CT_TXT && ct == "application/json" && m_expectedPlsFmt == FORMAT_M3U8) { ct_val = CT_M3U8; }
 
