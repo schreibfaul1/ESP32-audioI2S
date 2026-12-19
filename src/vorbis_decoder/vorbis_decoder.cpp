@@ -657,9 +657,11 @@ int32_t VorbisDecoder::parseVorbisComment(uint8_t* inbuf, int16_t nBytes, uint32
         int32_t idx = specialIndexOf(inbuf, "vorbis", 10);
         if (idx != 1) return VORBIS_COMMENT_INVALID;
 
+        if (nBytes < 15) return VORBIS_COMMENT_INVALID; // ".vorbis", vendor length and list length must be there
         m_comment.pointer = 7; // skip ".vorbis"
         available_bytes -= 7;
         uint32_t vendorLength = little_endian(inbuf + m_comment.pointer);
+        if (vendorLength > (uint32_t)available_bytes - 8) return VORBIS_COMMENT_INVALID; // vendor string runs past the segment
         m_comment.pointer += 4 + vendorLength; // skip vendor string
         available_bytes -= 4 + vendorLength;
         m_comment.list_length = little_endian(inbuf + m_comment.pointer);
@@ -991,7 +993,7 @@ int32_t VorbisDecoder::vorbis_book_unpack(codebook_t* s) {
     if (ret > 255) AUDIO_LOG_ERROR("error in vorbis_book_unpack, ret ={}", ret);
     s->dim = (uint8_t)ret;
     s->entries = bitReader(24);
-    if (s->entries == -1) {
+    if (s->entries < 0) { // EOF, or more entries than the decoder can hold
         AUDIO_LOG_ERROR("no entries in unpack codebooks ?");
         goto _eofout;
     }
@@ -1001,6 +1003,7 @@ int32_t VorbisDecoder::vorbis_book_unpack(codebook_t* s) {
         case 0:
             /* unordered */
             lengthlist.alloc_array(s->entries * 2, "lengthlist");
+            if (!lengthlist.valid()) goto _eofout;
 
             /* allocated but unused entries? */
             if (bitReader(1)) {
@@ -1035,10 +1038,12 @@ int32_t VorbisDecoder::vorbis_book_unpack(codebook_t* s) {
 
                 s->used_entries = s->entries;
                 lengthlist.alloc_array(s->entries * 2, "lengthlist");
+                if (!lengthlist.valid()) goto _eofout;
 
                 for (i = 0; i < s->entries;) {
                     int32_t num = bitReader(_ilog(s->entries - i));
                     if (num == -1) goto _eofout;
+                    if (length > 32) goto _errout; // a codeword has at most 32 bits
                     for (j = 0; j < num && i < s->entries; j++, i++) lengthlist[i] = length;
                     s->dec_maxlength = length;
                     length++;
@@ -1404,7 +1409,8 @@ int32_t VorbisDecoder::_make_decode_table(codebook_t* s, int32_t* lengthlist, ui
     ps_ptr<uint32_t> work;
 
     if (s->dec_nodeb == 4) {
-        s->dec_table.alloc((s->used_entries + 1) * sizeof(*work), "dec_table");
+        s->dec_table.alloc((s->used_entries * 2 + 1) * sizeof(*work), "dec_table");
+        if (!s->dec_table.valid()) return 1;
         /* +1 (rather than -2) is to accommodate 0 and 1 sized books, which are specialcased to nodeb==4 */
         if (_make_words(lengthlist, s->entries, (uint32_t*)s->dec_table.get(), quantvals, s, maptype)) return 1;
 
@@ -1412,10 +1418,12 @@ int32_t VorbisDecoder::_make_decode_table(codebook_t* s, int32_t* lengthlist, ui
     }
 
     work.alloc((s->used_entries * 2) * sizeof(int32_t), "work");
+    if (!work.valid()) return 1;
     work.clear();
 
     if (_make_words(lengthlist, s->entries, work.get(), quantvals, s, maptype)) { return 1; }
     s->dec_table.alloc((s->used_entries * (s->dec_leafw + 1) - 2) * s->dec_nodeb, "dec_table");
+    if (!s->dec_table.valid()) return 1;
     if (s->dec_leafw == 1) {
         switch (s->dec_nodeb) {
             case 1:
@@ -1500,6 +1508,7 @@ int32_t VorbisDecoder::_make_words(int32_t* l, uint16_t n, uint32_t* work, uint8
     int32_t  i, j, count = 0;
     uint32_t top = 0;
     uint32_t marker[33];
+    const uint32_t nodes = b->used_entries; /* work[] holds two words per node */
 
     if (n < 2) {
         work[0] = 0x80000000;
@@ -1509,13 +1518,16 @@ int32_t VorbisDecoder::_make_words(int32_t* l, uint16_t n, uint32_t* work, uint8
         for (i = 0; i < n; i++) {
             int32_t length = l[i];
             if (length) {
+                if (length < 0 || length > 32) return 1;
                 uint32_t entry = marker[length];
                 uint32_t chase = 0;
                 if (count && !entry) return -1; /* overpopulated tree! */
+                if (count >= b->used_entries) return 1;
 
                 /* chase the tree as far as it's already populated, fill in past */
                 for (j = 0; j < length - 1; j++) {
                     uint32_t bit = (entry >> (length - j - 1)) & 1;
+                    if (chase >= nodes) return 1; /* damaged lengths: the tree would grow past its table */
                     if (chase >= top) {
                         top++;
                         work[chase * 2] = top;
@@ -1527,6 +1539,7 @@ int32_t VorbisDecoder::_make_words(int32_t* l, uint16_t n, uint32_t* work, uint8
                 }
                 {
                     int32_t bit = (entry >> (length - j - 1)) & 1;
+                    if (chase >= nodes) return 1;
                     if (chase >= top) {
                         top++;
                         work[chase * 2 + 1] = 0;
