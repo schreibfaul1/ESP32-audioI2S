@@ -4214,6 +4214,7 @@ void Audio::processWebStream() {
         m_pwst.chunkSize = 0;
         m_metacount = m_metaint;
         m_f_allDataReceived = false;
+        m_pwst.firstDataTime = 0;
         readMetadata(0, &readedBytes, true);
         getChunkSize(0, true);
         m_audioFilePosition = 0;
@@ -4267,6 +4268,7 @@ void Audio::processWebStream() {
             if (m_metaint) m_metacount -= bytesAddedToBuffer;
             if (m_f_chunked) m_pwst.chunkSize -= bytesAddedToBuffer;
             InBuff.bytesWritten(bytesAddedToBuffer);
+            if (!m_pwst.firstDataTime) m_pwst.firstDataTime = millis() | 1;
         }
     }
 
@@ -4288,7 +4290,10 @@ void Audio::processWebStream() {
     }
 
     // start audio decoding - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    if (((InBuff.bufferFilled() > m_pwst.maxFrameSize) || (m_f_allDataReceived)) && !m_f_stream) { // waiting for buffer filled
+    // An Ogg stream needs only whole pages (see playAudioData()), so a slow one starts after OGG_STREAM_START_MS instead of
+    // waiting for maxFrameSize (64 KB, about 80 s at 6 kbit/s); the time is the margin against late pages while it plays.
+    bool oggStart = m_f_ogg && m_decoder && m_pwst.firstDataTime && millis() - m_pwst.firstDataTime >= settings.OGG_STREAM_START_MS;
+    if (((InBuff.bufferFilled() > m_pwst.maxFrameSize) || (m_f_allDataReceived) || oggStart) && !m_f_stream) { // waiting for buffer filled
         info(*this, Audio::evt_info, "stream ready");
         m_f_stream = true; // ready to play the audio data
     }
@@ -4771,7 +4776,9 @@ void Audio::playAudioData() {
                 m_pad.bytesDecoded = sendBytes(InBuff.getReadPtr(), m_pad.bytesToDecode);
             } else {
                 m_pad.bytesToDecode = InBuff.readSpace();
-                if (m_pad.bytesToDecode >= InBuff.getMaxBlockSize()) { m_pad.bytesDecoded = sendBytes(InBuff.getReadPtr(), m_pad.bytesToDecode); }
+                // Ogg: a whole page is enough; maxBlockSize is the largest possible page and would hold back 64 KB all the time
+                bool ready = m_pad.bytesToDecode >= InBuff.getMaxBlockSize() || (m_f_ogg && oggPageComplete(InBuff.getReadPtr(), m_pad.bytesToDecode));
+                if (ready) { m_pad.bytesDecoded = sendBytes(InBuff.getReadPtr(), m_pad.bytesToDecode); }
             }
         }
 
@@ -7493,9 +7500,23 @@ fail:
 }
 
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
+bool Audio::oggPageComplete(const uint8_t* data, size_t len) {
+    // The Ogg decoders take the packets of a page straight from InBuff, so a page may be started only when all of it is there.
+    // Inside a page the rest is there already: the page was complete when it was started.
+    if (memcmp(data, "OggS", std::min(len, (size_t)4)) != 0) return true;
+    if (len < 27) return false;
+    size_t size = 27 + data[26]; // header and segment table
+    if (len < size) return false;
+    for (int i = 0; i < data[26]; i++) size += data[27 + i];
+    return len >= size;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
 bool Audio::streamDetection(uint32_t bytesAvail, bool serverClosed) {
 
-    if (InBuff.bufferFilled() < InBuff.getMaxBlockSize()) {
+    // a slow Ogg stream keeps only a few seconds in the buffer (see processWebStream()): low means the next page is missing
+    bool low = InBuff.bufferFilled() < InBuff.getMaxBlockSize();
+    if (low && m_f_ogg) low = !oggPageComplete(InBuff.getReadPtr(), InBuff.readSpace());
+    if (low) {
         if (m_sdet.cnt_slow == 0) { m_sdet.tmr_slow = millis(); }
         m_sdet.cnt_slow++;
     } else {

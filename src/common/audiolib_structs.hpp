@@ -213,6 +213,7 @@ struct pwst_t { // used in processWebStream
     bool     f_clientIsConnected;
     uint32_t writeSpace = 0;
     uint16_t readedBytes;
+    uint32_t firstDataTime; // millis() of the first audio byte, 0 = none yet
 };
 
 struct gchs_t { // used in getChunkSize
