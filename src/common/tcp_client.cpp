@@ -90,6 +90,12 @@ bool TCP_Client::connect(const char* host, uint16_t port, uint32_t timeoutMs) {
     return true;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+int TCP_Client::release() {
+    const int fd = m_fd;
+    m_fd = SOCKET_INVALID;
+    return fd;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void TCP_Client::stop() {
     if (m_fd == SOCKET_INVALID) return;
 
@@ -251,6 +257,18 @@ bool TCP_ClientSecure::connectOnce(const char* host, uint16_t port, uint32_t tim
     cfg.crt_bundle_attach = verify ? esp_crt_bundle_attach : attachNoCertCheck;
     cfg.timeout_ms = static_cast<int>(timeoutMs);
 
+    if (m_proxyHost[0]) {
+        // TLS over the tunnel's socket in place of a connection of our own. Without a tunnel there is no connection: an
+        // application that sets a proxy means its streams to go through it.
+        const int fd = openTunnel(host, port, timeoutMs);
+        if (fd == SOCKET_INVALID) {
+            stop();
+            return false;
+        }
+        esp_tls_set_conn_sockfd(m_tls, fd); // esp-tls closes it from here on
+        esp_tls_set_conn_state(m_tls, ESP_TLS_CONNECTING);
+    }
+
     const int rc = esp_tls_conn_new_sync(host, static_cast<int>(strlen(host)), port, &cfg, m_tls);
     if (rc != 1) {
         int                    tlsCode = 0;
@@ -277,6 +295,56 @@ bool TCP_ClientSecure::connectOnce(const char* host, uint16_t port, uint32_t tim
 
     AUDIO_LOG_INFO("connected with {}:{}", host, port);
     return true;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+void TCP_ClientSecure::setProxy(const char* host, uint16_t port) {
+    snprintf(m_proxyHost, sizeof(m_proxyHost), "%s", host ? host : "");
+    m_proxyPort = port;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Asks the proxy for a tunnel to host:port and returns its socket, ready for the TLS handshake, or SOCKET_INVALID.
+int TCP_ClientSecure::openTunnel(const char* host, uint16_t port, uint32_t timeoutMs) {
+
+    TCP_Client tunnel;
+    if (!tunnel.connect(m_proxyHost, m_proxyPort, timeoutMs)) return SOCKET_INVALID;
+
+    char request[400];
+    snprintf(request, sizeof(request), "CONNECT %s:%u HTTP/1.1\r\nHost: %s:%u\r\n\r\n", host, static_cast<unsigned>(port), host, static_cast<unsigned>(port));
+    if (tunnel.print(request) < 0) return SOCKET_INVALID;
+
+    // the answer is a status line and headers up to an empty line; the server behind the tunnel says nothing before we do
+    char           reply[512];
+    size_t         got = 0;
+    bool           complete = false;
+    const uint32_t start = millis();
+    while (!complete && got < sizeof(reply) - 1 && millis() - start < timeoutMs) {
+        const int b = tunnel.read();
+        if (b < 0) {
+            if (!tunnel.connected()) break;
+            vTaskDelay(pdMS_TO_TICKS(2));
+            continue;
+        }
+        reply[got++] = static_cast<char>(b);
+        complete = got >= 4 && memcmp(reply + got - 4, "\r\n\r\n", 4) == 0;
+    }
+    reply[got] = '\0';
+    if (!complete || strncmp(reply, "HTTP/1.", 7) != 0 || strncmp(reply + 9, "200", 3) != 0) {
+        if (char* eol = strchr(reply, '\r')) *eol = '\0';
+        AUDIO_LOG_ERROR("The proxy {}:{} did not open a tunnel to {}:{}: {}", m_proxyHost, m_proxyPort, host, port, got ? reply : "no answer");
+        return SOCKET_INVALID;
+    }
+
+    // From here the socket is as esp-tls would have made it for a connection of its own: blocking, and waiting for the server
+    // as long as the connection may take. With the short waits of the plain client a slow server would fail the handshake.
+    const int fd = tunnel.release();
+    const int flags = lwip_fcntl(fd, F_GETFL, 0);
+    lwip_fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
+    struct timeval tv;
+    tv.tv_sec = static_cast<time_t>(timeoutMs / 1000);
+    tv.tv_usec = static_cast<suseconds_t>((timeoutMs % 1000) * 1000);
+    lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    lwip_setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    return fd;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 // A record header that has arrived only in part stays in the socket until it is complete. The socket does not block, and with
