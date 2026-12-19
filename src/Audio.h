@@ -138,9 +138,12 @@ class Audio {
         bool        rangeOnFollowUp;   // ... and with the requests that follow
         const char* extraHeaders;      // complete lines for every request, e.g. "Referer: https://example.org/\r\n"; nullptr = none
         CertCheck   certCheck;         // how an https server's certificate is checked
-        const char* proxy;             // a proxy for all streams, e.g. "http://192.168.1.10:3128" (https through a CONNECT tunnel); nullptr = none
+        const char* proxy;             // a proxy for all streams: "http://192.168.1.10:3128" (https through a CONNECT tunnel) or
+                                       // "ssl://192.168.1.10:8787" (a proxy that makes the https connection itself, such as
+                                       // ssl-media-proxy); nullptr = none
     };
-    static constexpr uint16_t    PROXY_PORT = 3128; // of a proxy given without a port
+    static constexpr uint16_t    PROXY_PORT = 3128;     // of an http proxy given without a port
+    static constexpr uint16_t    PROXY_PORT_SSL = 8787; // of an ssl proxy given without a port
     static constexpr const char* UA_BROWSER = "Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0.0.0 Safari/537.36";
     static constexpr const char* UA_VLC = "VLC/3.0.21 LibVLC/3.0.21 AppleWebKit/537.36 (KHTML, like Gecko)";
     // What the library does when nothing is set (as before this option existed)
@@ -550,6 +553,7 @@ class Audio {
         bool         rangeOnFollowUp = true;
         ps_ptr<char> proxyHost;     // from proxy
         uint16_t     proxyPort = PROXY_PORT;
+        bool         proxyDoesTls = false; // the "ssl" kind: asked for https streams too, over a plain connection
         ps_ptr<char> requestPrefix; // see proxyPrefix()
     } m_policy;
     uint32_t m_audioCurrentTime = 0; // seconds

@@ -258,17 +258,22 @@ void Audio::setRequestPolicy(const RequestPolicy& policy) {
     m_policy.rangeOnFollowUp = policy.rangeOnFollowUp;
     clientsecure.setCertCheck(policy.certCheck);
 
-    // The proxy, written as programs usually write one: "http://host:port". The scheme says what kind of proxy it is; only an
-    // HTTP proxy is known here, and that is also what an address without a scheme means. Without a port: 3128.
+    // The proxy, written as programs usually write one: "http://host:port". The scheme says what kind of proxy it is:
+    // "http" (also meant by an address without a scheme) is an ordinary HTTP proxy, without a port 3128; "ssl" is a proxy that
+    // makes the encrypted connection to the server itself, without a port 8787.
     const char* proxy = policy.proxy;
+    m_policy.proxyDoesTls = false;
     if (proxy && strncmp(proxy, "http://", 7) == 0) {
         proxy += 7;
+    } else if (proxy && strncmp(proxy, "ssl://", 6) == 0) {
+        proxy += 6;
+        m_policy.proxyDoesTls = true;
     } else if (proxy && strstr(proxy, "://")) {
         AUDIO_LOG_ERROR("The proxy {} is of a kind that is not supported, streams connect directly", proxy);
         proxy = nullptr;
     }
     copy(m_policy.proxyHost, proxy);
-    m_policy.proxyPort = PROXY_PORT;
+    m_policy.proxyPort = m_policy.proxyDoesTls ? PROXY_PORT_SSL : PROXY_PORT;
     if (m_policy.proxyHost.valid()) {
         int slash = m_policy.proxyHost.index_of('/');
         if (slash >= 0) m_policy.proxyHost.get()[slash] = '\0';
@@ -278,20 +283,26 @@ void Audio::setRequestPolicy(const RequestPolicy& policy) {
             m_policy.proxyHost.get()[colon] = '\0';
         }
     }
-    clientsecure.setProxy(m_policy.proxyHost.c_get(), m_policy.proxyPort);
+    // only an ordinary proxy is asked for tunnels; the other kind never sees a TLS connection from here
+    clientsecure.setProxy(m_policy.proxyDoesTls ? nullptr : m_policy.proxyHost.c_get(), m_policy.proxyPort);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::connectClient(const char* host, uint16_t port) {
-    // Connects m_client to the stream's server. Through an HTTP proxy an http stream connects to the proxy instead, which is then
-    // asked with the whole address in the request line (see proxyPrefix); an https stream gets its tunnel in TCP_ClientSecure.
-    if (!m_f_ssl && m_policy.proxyHost.valid()) return m_client->connect(m_policy.proxyHost.get(), m_policy.proxyPort, m_timeout_ms);
+    // Connects m_client to the stream's server, or to the proxy that stands in for it. An ordinary HTTP proxy stands in for http
+    // streams (an https stream gets its tunnel in TCP_ClientSecure); a proxy of the "ssl" kind stands in for every stream, and
+    // the connection to it is never encrypted. The proxy is then asked with the whole address in the request line (proxyPrefix).
+    if (m_policy.proxyHost.valid() && (m_policy.proxyDoesTls || !m_f_ssl)) {
+        m_client = &client;
+        return m_client->connect(m_policy.proxyHost.get(), m_policy.proxyPort, m_timeout_ms);
+    }
     return m_client->connect(host, port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 const char* Audio::proxyPrefix(const char* rqh_host) {
-    // what stands between "GET " and the path: nothing, or "http://host" when an HTTP proxy is asked for an http stream
-    if (m_f_ssl || !m_policy.proxyHost.valid()) return "";
-    m_policy.requestPrefix.assignf("http://{}", rqh_host);
+    // what stands between "GET " and the path: nothing, or the scheme and host when a proxy is asked for the stream:
+    // "http://host", and for a proxy that makes the encrypted connection itself also "https://host"
+    if (!m_policy.proxyHost.valid() || (m_f_ssl && !m_policy.proxyDoesTls)) return "";
+    m_policy.requestPrefix.assignf("{}://{}", m_f_ssl ? "https" : "http", rqh_host);
     return m_policy.requestPrefix.c_get();
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
