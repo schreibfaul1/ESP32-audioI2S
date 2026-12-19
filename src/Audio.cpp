@@ -197,6 +197,7 @@ void Audio::setDefaults() {
     m_f_ID3v1TagFound = false;
     m_f_lockInBuffer = false;
     m_f_stopRequested = false;
+    m_f_restartRequested = false;
     m_f_acceptRanges = false;
     m_f_connectionClose = false;
     m_f_allDataReceived = false;
@@ -3082,6 +3083,7 @@ size_t Audio::process_m3u8_ID3_Header(uint8_t* packet) {
 uint32_t Audio::stopSong() {
     m_f_lockInBuffer = true; // wait for the decoding to finish, prevent new decoding
     m_f_stopRequested = false;
+    m_f_restartRequested = false;
 
     uint32_t currTime = getAudioCurrentTime();
     bool     ownMutex = (xTaskGetCurrentTaskHandle() == m_audioTaskHandle); // called from audioTask? yes --> ignore the semaphore
@@ -3389,6 +3391,10 @@ void Audio::playChunk() {
 void Audio::loop() {
 
     get_info();
+    if (m_f_restartRequested) {
+        m_f_restartRequested = false;
+        connecttohost(m_lastHost.get());
+    }
     if (m_f_stopRequested) {
         m_f_stopRequested = false;
         stopSong();
@@ -4759,7 +4765,7 @@ void Audio::processWebStreamHLS() {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::playAudioData() {
 
-    if (m_f_eof || m_f_lockInBuffer || !m_f_stream || m_f_stopRequested) {
+    if (m_f_eof || m_f_lockInBuffer || !m_f_stream || m_f_stopRequested || m_f_restartRequested) {
         vTaskDelay(1 / portTICK_PERIOD_MS);
         return;
     } // guard, stream not ready or eof reached or InBuff is locked or not running or about to be stopped
@@ -5647,7 +5653,7 @@ uint32_t Audio::decodeError(int8_t res, uint8_t* data, int32_t bytesDecoded) {
     if (m_codec == CODEC_MP3) {
         if (res == MP3Decoder::MP3_NEED_RESTART) {
             info(*this, Audio::evt_info, "Network error");
-            connecttohost(m_lastHost.get());
+            m_f_restartRequested = true; // this is the decoding task: loop() reconnects, it may be reading from the connection right now
             return 0;
         }
     }
@@ -5657,13 +5663,13 @@ uint32_t Audio::decodeError(int8_t res, uint8_t* data, int32_t bytesDecoded) {
         printf("\n");
         if (res == FlacDecoder::FLAC_STOP) {
             info(*this, Audio::evt_info, "FLAC stopped");
-            stopSong();
+            m_f_stopRequested = true; // this is the decoding task: loop() stops the stream
             return 0;
         }
     }
 
     if (res == -100) { // all oher decoder
-        stopSong();
+        m_f_stopRequested = true; // this is the decoding task: loop() stops the stream
         return 0;
     } // serious error, e.g. decoder could not be initialized
 
