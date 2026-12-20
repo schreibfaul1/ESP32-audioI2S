@@ -4498,7 +4498,7 @@ exit:
 #ifdef SBR_DEC
 void NeaacDecoder::DCT4_32(real_t* y, real_t* x) {
     // AUDIO_LOG_DEBUG("dct4_32");
-    int32_t* f = (int32_t*)faad_malloc(397 * sizeof(int32_t));
+    real_t* f = (real_t*)faad_malloc(398 * sizeof(real_t)); // f[0] .. f[397]
     f[0] = x[15] - x[16];
     f[1] = x[15] + x[16];
     f[2] = MUL_F(FRAC_CONST(0.7071067811865476), f[1]);
@@ -4906,7 +4906,7 @@ void NeaacDecoder::DCT4_32(real_t* y, real_t* x) {
 #ifdef SBR_DEC
 void NeaacDecoder::DST4_32(real_t* y, real_t* x) {
     // AUDIO_LOG_DEBUG("DST4_32");
-    int32_t* f = (int32_t*)faad_malloc(336 * sizeof(int32_t));
+    real_t* f = (real_t*)faad_malloc(336 * sizeof(real_t)); // f[0] .. f[335]
     f[0] = x[0] - x[1];
     f[1] = x[2] - x[1];
     f[2] = x[2] - x[3];
