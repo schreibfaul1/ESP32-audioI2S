@@ -4498,7 +4498,7 @@ exit:
 #ifdef SBR_DEC
 void NeaacDecoder::DCT4_32(real_t* y, real_t* x) {
     // AUDIO_LOG_DEBUG("dct4_32");
-    int32_t* f = (int32_t*)faad_malloc(397 * sizeof(int32_t));
+    real_t* f = (real_t*)faad_malloc(398 * sizeof(real_t)); // f[0] .. f[397]
     f[0] = x[15] - x[16];
     f[1] = x[15] + x[16];
     f[2] = MUL_F(FRAC_CONST(0.7071067811865476), f[1]);
@@ -4906,7 +4906,7 @@ void NeaacDecoder::DCT4_32(real_t* y, real_t* x) {
 #ifdef SBR_DEC
 void NeaacDecoder::DST4_32(real_t* y, real_t* x) {
     // AUDIO_LOG_DEBUG("DST4_32");
-    int32_t* f = (int32_t*)faad_malloc(336 * sizeof(int32_t));
+    real_t* f = (real_t*)faad_malloc(336 * sizeof(real_t)); // f[0] .. f[335]
     f[0] = x[0] - x[1];
     f[1] = x[2] - x[1];
     f[2] = x[2] - x[3];
@@ -12951,7 +12951,7 @@ void NeaacDecoder::calculate_gain(sbr_info* sbr, sbr_hfadj_info* adj, uint8_t ch
         uint8_t current_hi_res_band = 0;
         real_t  delta = (l == sbr->l_A[ch] || l == sbr->prevEnvIsShort[ch]) ? 0 : 1;
         S_mapped = get_S_mapped(sbr, ch, l, current_res_band2);
-        if (sbr->t_E[ch][l + 1] > sbr->t_Q[ch][current_t_noise_band + 1]) { current_t_noise_band++; }
+        if (current_t_noise_band + 1 < sbr->L_Q[ch] && sbr->t_E[ch][l + 1] > sbr->t_Q[ch][current_t_noise_band + 1]) { current_t_noise_band++; }
         for (k = 0; k < sbr->N_L[sbr->bs_limiter_bands]; k++) {
             real_t  Q_M = 0;
             real_t  G_max;
@@ -13125,7 +13125,7 @@ void NeaacDecoder::calculate_gain(sbr_info* sbr, sbr_hfadj_info* adj, uint8_t ch
         uint8_t current_hi_res_band = 0;
         real_t  delta = (l == sbr->l_A[ch] || l == sbr->prevEnvIsShort[ch]) ? 0 : 1;
         S_mapped = get_S_mapped(sbr, ch, l, current_res_band2);
-        if (sbr->t_E[ch][l + 1] > sbr->t_Q[ch][current_t_noise_band + 1]) { current_t_noise_band++; }
+        if (current_t_noise_band + 1 < sbr->L_Q[ch] && sbr->t_E[ch][l + 1] > sbr->t_Q[ch][current_t_noise_band + 1]) { current_t_noise_band++; }
         for (k = 0; k < sbr->N_L[sbr->bs_limiter_bands]; k++) {
             real_t  G_max;
             real_t  den = 0;
@@ -14163,6 +14163,12 @@ uint8_t NeaacDecoder::sbr_grid(bitfile* ld, sbr_info* sbr, uint8_t ch) {
     else
         sbr->L_E[ch] = std::min(bs_num_env, (uint8_t)4);
     if (sbr->L_E[ch] <= 0) return 1;
+    if (sbr->bs_frame_class[ch] != FIXFIX && sbr->bs_pointer[ch] > sbr->L_E[ch] + 1) { // points past the last envelope border
+        sbr->bs_frame_class[ch] = saved_frame_class;
+        sbr->L_E[ch] = saved_L_E;
+        sbr->L_Q[ch] = saved_L_Q;
+        return 1;
+    }
     if (sbr->L_E[ch] > 1)
         sbr->L_Q[ch] = 2;
     else
@@ -14505,7 +14511,7 @@ void NeaacDecoder::calculate_gain(sbr_info* sbr, sbr_hfadj_info* adj, uint8_t ch
         uint8_t current_hi_res_band = 0;
         real_t  delta = (l == sbr->l_A[ch] || l == sbr->prevEnvIsShort[ch]) ? 0 : 1;
         S_mapped = get_S_mapped(sbr, ch, l, current_res_band2);
-        if (sbr->t_E[ch][l + 1] > sbr->t_Q[ch][current_t_noise_band + 1]) { current_t_noise_band++; }
+        if (current_t_noise_band + 1 < sbr->L_Q[ch] && sbr->t_E[ch][l + 1] > sbr->t_Q[ch][current_t_noise_band + 1]) { current_t_noise_band++; }
         for (k = 0; k < sbr->N_L[sbr->bs_limiter_bands]; k++) {
             real_t  Q_M = 0;
             real_t  G_max;
