@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1s                                                                                                                         ";
-/*  Updated on: Dec 16, 2026
+    Version 4.0.1t                                                                                                                         ";
+/*  Updated on: Dec 21, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -3468,7 +3468,7 @@ void Audio::loop() {
             case AUDIO_PLAYLISTDATA:
                 host = parsePlaylist_M3U8();
                 if (!m_f_running) break; // the playlist was refused
-                if (host.valid()) { // host contains the next playlist URL
+                if (host.valid()) {      // host contains the next playlist URL
                     httpPrint(host.get());
                     m_dataMode = HTTP_RESPONSE_HEADER;
                 } else { // host == NULL means connect to m3u8 URL
@@ -4234,7 +4234,7 @@ void Audio::processLocalFile() {
             playChunk();
             return;
         }
-        if(settings.FILE_LOOP_COUNTER){
+        if (settings.FILE_LOOP_COUNTER) {
             settings.FILE_LOOP_COUNTER--;
             m_f_eof = false;
             setAudioPlayTime(0);
@@ -4435,7 +4435,7 @@ void Audio::processWebFile() {
             return;
         } else {
             if (m_resumeFilePos == -1) {
-                if (InBuff.bufferFilled() > 2 * InBuff.getMaxBlockSize()) {
+                if (InBuff.bufferFilled() > 2 * InBuff.getMaxBlockSize() || (m_audioFileSize > 0 && m_audioFilePosition >= m_audioFileSize)) {
                     m_f_stream = true;
                     info(*this, Audio::evt_info, "stream ready");
                 }
@@ -4860,7 +4860,7 @@ std::vector<ps_ptr<char>> Audio::readHeader() {
     m_httpRespHdrBuff.clear();
 
     const uint32_t start = millis();
-    uint32_t       tail = 0; // the last four bytes read, to find the end of the header also when the buffer is full
+    uint32_t       tail = 0;     // the last four bytes read, to find the end of the header also when the buffer is full
     size_t         overflow = 0; // bytes read after the buffer was full
 
     while (true) { // read the header first and store it in m_httpRespHdrBuff
@@ -5668,7 +5668,7 @@ uint32_t Audio::decodeError(int8_t res, uint8_t* data, int32_t bytesDecoded) {
         }
     }
 
-    if (res == -100) { // all oher decoder
+    if (res == -100) {            // all oher decoder
         m_f_stopRequested = true; // this is the decoding task: loop() stops the stream
         return 0;
     } // serious error, e.g. decoder could not be initialized
