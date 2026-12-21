@@ -13,7 +13,12 @@ The output sample rate can be set to a fixed value of 44.1 or 48 kHz if required
 
 Works with [MAX98357A](https://github.com/schreibfaul1/ESP32-audioI2S/discussions/1406) (3 Watt amplifier with DAC), connected three lines (DOUT, BLCK, LRC) to I2S. The I2S output frequency is always 48kHz, regardless of the input source, so Bluetooth devices can also be connected without any problems.
 For stereo are two MAX98357A necessary. AudioI2S works with UDA1334A (Adafruit I2S Stereo Decoder Breakout Board), PCM5102A and CS4344.
-Other HW may work but not tested. Plays also icy-streams, GoogleTTS and OpenAIspeech. Can be compiled with Arduino IDE. [WIKI](https://github.com/schreibfaul1/ESP32-audioI2S/wiki)
+Other HW may work but not tested. Plays also icy-streams, GoogleTTS and OpenAIspeech. <br>
+Can be compiled with Arduino IDE. <br>
+Here is a template for VSCode with Arduino as a component: https://github.com/schreibfaul1/AudioI2S_Arduino <br>
+And for purists, a VSCode template featuring only ESP-IDF: https://github.com/schreibfaul1/AudioI2S_ESPIDF <br>
+
+[WIKI](https://github.com/schreibfaul1/ESP32-audioI2S/wiki)
 
 ```` c++
 #include "Arduino.h"
