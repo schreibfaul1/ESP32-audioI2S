@@ -430,7 +430,7 @@ class Audio {
 
     std::vector<ps_ptr<char>> m_playlistContent; // m3u8 playlist buffer from responseHeader
     std::vector<ps_ptr<char>> m_playlistURL;     // m3u8 streamURLs buffer
-    std::deque<ps_ptr<char>>  m_linesWithURL;    // extract from m_playlistContent, contains URL and MediaSequenceNumber
+    std::deque<ps_ptr<char>, ps_allocator<ps_ptr<char>>> m_linesWithURL; // extract from m_playlistContent, contains URL and MediaSequenceNumber
     std::vector<ps_ptr<char>> m_linesWithEXTINF; // extract from m_playlistContent, contains length and metadata
     std::vector<ps_ptr<char>> m_syltLines;       // SYLT line table
     std::vector<uint32_t>     m_syltTimeStamp;   // SYLT time table
