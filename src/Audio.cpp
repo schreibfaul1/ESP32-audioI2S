@@ -3972,6 +3972,7 @@ ps_ptr<char> Audio::parsePlaylist_M3U8() {
 
     uint32_t lines = m_playlistContent.size();
     bool     f_haveRedirection = false;
+    bool     f_endList = false; // #EXT-X-ENDLIST: the playlist is complete (not live)
 
     if (lines) {
         bool addNextLine = false;
@@ -3980,6 +3981,7 @@ ps_ptr<char> Audio::parsePlaylist_M3U8() {
         for (uint32_t i = 0; i < lines; i++) {
             // AUDIO_LOG_INFO("pl{} = {}", i, m_playlistContent[i].get());
             if (m_playlistContent[i].starts_with("#EXT-X-STREAM-INF:")) { f_haveRedirection = true; /*AUDIO_LOG_ERROR("we have a redirection");*/ }
+            if (m_playlistContent[i].starts_with("#EXT-X-ENDLIST")) f_endList = true;
             if (m_playlistContent[i].starts_with("#EXT-X-MAP:")) { // fMP4 segments, their frames have no ADTS header
                 AUDIO_LOG_ERROR("HLS with fMP4 segments (EXT-X-MAP) not supported");
                 stopSong();
@@ -3998,7 +4000,23 @@ ps_ptr<char> Audio::parsePlaylist_M3U8() {
         }
         if (!f_haveRedirection) {
             accomplish_m3u8_url();
-            prepare_first_m3u8_url(m_playlistBuff);
+            if (prepare_first_m3u8_url(m_playlistBuff) == 0 && !f_endList) {
+                // No segment of this live playlist has been played yet: start near the live edge, not at the oldest segment.
+                // A playlist with a long time-shift window (e.g. 3 hours) would otherwise play hours behind live.
+                // Keep at least three segments (RFC 8216 6.3.3) and at least 30 seconds, so the buffer gets a head start.
+                size_t keep = 0;
+                float  seconds = 0;
+                if (m_linesWithEXTINF.size() == m_linesWithURL.size()) {
+                    for (size_t i = m_linesWithEXTINF.size(); i > 0 && (keep < 3 || seconds < 30.0f); i--) {
+                        seconds += strtof(m_linesWithEXTINF[i - 1].get() + 8, nullptr); // "#EXTINF:<duration>,"
+                        keep++;
+                    }
+                } else {
+                    keep = m_linesWithURL.size(); // the durations cannot be matched: keep everything
+                }
+                while (m_linesWithURL.size() > keep) m_linesWithURL.pop_front();
+                if (m_linesWithEXTINF.size() > m_linesWithURL.size()) m_linesWithEXTINF.erase(m_linesWithEXTINF.begin(), m_linesWithEXTINF.end() - m_linesWithURL.size());
+            }
             m_playlistContent.clear();
         }
     }
