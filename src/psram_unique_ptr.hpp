@@ -59,6 +59,24 @@ struct PsramDeleter {
         }
     }
 };
+// Allocator for standard containers, puts their storage in PSRAM.
+// Small blocks (e.g. the 504-byte blocks of a std::deque) would otherwise land in internal RAM
+// when they are below CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL.
+// std::deque<ps_ptr<char>, ps_allocator<ps_ptr<char>>> dq;
+template <typename T> struct ps_allocator {
+    using value_type = T;
+    ps_allocator() noexcept = default;
+    template <typename U> ps_allocator(const ps_allocator<U>&) noexcept {}
+    T* allocate(std::size_t n) {
+        void* p = heap_caps_malloc(n * sizeof(T), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!p) p = malloc(n * sizeof(T)); // no PSRAM or PSRAM full: fall back to the default heap
+        if (!p) abort();
+        return static_cast<T*>(p);
+    }
+    void deallocate(T* p, std::size_t) noexcept { free(p); }
+    template <typename U> bool operator==(const ps_allocator<U>&) const noexcept { return true; }
+    template <typename U> bool operator!=(const ps_allocator<U>&) const noexcept { return false; }
+};
 
 // create individual object in PSRAM
 template <typename T, typename... Args> std::unique_ptr<T, PsramDeleter> ps_make_unique(Args&&... args) {
