@@ -168,6 +168,17 @@ void Audio::setDefaults() {
 
     client.stop();
     clientsecure.stop();
+    m_plClient.stop();
+    m_plClientSecure.stop();
+    m_plHost.reset();
+    m_segHost.reset();
+    m_f_lastRequestPl = false;
+    m_f_hlsOneConnection = false;
+    m_f_plFirstDone = false;
+    m_f_useOther = false;
+    m_f_failoverTried = false;
+    m_plFailovers = 0;
+    m_segFailovers = 0;
     m_client = static_cast<TCP_Client*>(&client); /* default to *something* so that no NULL deref can happen */
 
     m_f_timeout = false;
@@ -257,7 +268,9 @@ void Audio::setRequestPolicy(const RequestPolicy& policy) {
     if (m_policy.extraHeaders.valid() && !m_policy.extraHeaders.ends_with("\r\n")) m_policy.extraHeaders.append("\r\n");
     m_policy.rangeOnFirst = policy.rangeOnFirst;
     m_policy.rangeOnFollowUp = policy.rangeOnFollowUp;
+    m_policy.hlsExtraConnection = policy.hlsExtraConnection;
     clientsecure.setCertCheck(policy.certCheck);
+    m_plClientSecure.setCertCheck(policy.certCheck);
 
     // The proxy, written as programs usually write one: "http://host:port". The scheme says what kind of proxy it is:
     // "http" (also meant by an address without a scheme) is an ordinary HTTP proxy, without a port 3128; "ssl" is a proxy that
@@ -286,6 +299,7 @@ void Audio::setRequestPolicy(const RequestPolicy& policy) {
     }
     // only an ordinary proxy is asked for tunnels; the other kind never sees a TLS connection from here
     clientsecure.setProxy(m_policy.proxyDoesTls ? nullptr : m_policy.proxyHost.c_get(), m_policy.proxyPort);
+    m_plClientSecure.setProxy(m_policy.proxyDoesTls ? nullptr : m_policy.proxyHost.c_get(), m_policy.proxyPort);
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::connectClient(const char* host, uint16_t port) {
@@ -293,7 +307,7 @@ bool Audio::connectClient(const char* host, uint16_t port) {
     // streams (an https stream gets its tunnel in TCP_ClientSecure); a proxy of the "ssl" kind stands in for every stream, and
     // the connection to it is never encrypted. The proxy is then asked with the whole address in the request line (proxyPrefix).
     if (m_policy.proxyHost.valid() && (m_policy.proxyDoesTls || !m_f_ssl)) {
-        m_client = &client;
+        m_client = (m_client == &m_plClient || m_client == &m_plClientSecure) ? &m_plClient : &client;
         return m_client->connect(m_policy.proxyHost.get(), m_policy.proxyPort, m_timeout_ms);
     }
     return m_client->connect(host, port, m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
@@ -595,6 +609,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
         if (extension.contains(".m3u8")) m_expectedPlsFmt = FORMAT_M3U8;
 
         m_currentHost = c_host;
+        m_segHost.clone_from(c_host); // the connection of client/clientsecure now belongs to this host
         m_lastHost = c_host;
         info(*this, Audio::evt_lasthost, "{}", m_lastHost.c_get());
         m_dataMode = HTTP_RESPONSE_HEADER; // Handle header
@@ -604,6 +619,32 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
         m_f_running = false;
     }
     return res;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// HLS failover: is the other connection of the pair open to the server of the current request? Then use it once for this request.
+bool Audio::hlsFailover(const char* why) {
+    if (m_policy.hlsExtraConnection != HLS_EXTRA_CONN_ALWAYS || m_f_hlsOneConnection || m_f_failoverTried || !m_currentHost.valid()) return false;
+    const bool    otherIsPl = !m_f_lastRequestPl;
+    ps_ptr<char>& otherHost = otherIsPl ? m_plHost : m_segHost;
+    const bool    otherOpen = otherIsPl ? (m_plClient.connected() || m_plClientSecure.connected()) : (client.connected() || clientsecure.connected());
+    if (!otherOpen || !otherHost.valid()) return false;
+    auto cur = dismantle_host(m_currentHost.get());
+    auto oth = dismantle_host(otherHost.get());
+    if (!(cur.hwoe == oth.hwoe && cur.port == oth.port && cur.ssl == oth.ssl)) return false;
+    if (m_f_lastRequestPl) { m_plClient.stop(); m_plClientSecure.stop(); } else { client.stop(); clientsecure.stop(); } // the connection that failed
+    m_f_failoverTried = true;
+    info(*this, Audio::evt_info, "HLS: request failed ({}), using the other connection", why);
+    uint8_t& inARow = m_f_lastRequestPl ? m_plFailovers : m_segFailovers;
+    if (++inARow >= 2) { // the same connection failed twice in a row: one connection for the rest of this stream
+        m_plClient.stop();
+        m_plClientSecure.stop();
+        m_plHost.reset();
+        m_f_hlsOneConnection = true;
+        info(*this, Audio::evt_info, "HLS: an extra connection is not possible, using one connection");
+        return true; // the request goes again over the remaining connection
+    }
+    m_f_useOther = true;
+    return true;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::httpPrint(const char* host) {
@@ -645,8 +686,42 @@ bool Audio::httpPrint(const char* host) {
     if (query_string.strlen()) extension.appendf("?{}", query_string);
     path = urlencode(extension.get(), true);
 
-    if (!m_currentHost.valid()) m_currentHost.assign("");
-    auto dismantledLastHost = dismantle_host(m_currentHost.get());
+    // HLS: the media playlist has a connection of its own, beside the connection for the segments (m_policy.hlsExtraConnection).
+    // The segments often come from another server, and with one connection every change between playlist and segment closed it and
+    // opened a new one. Each pair of connections keeps its own record of the last request (m_plHost, m_segHost), whatever the
+    // playlist format is at the moment: stopSong() resets the format, and a retry must not take one server's connection for another's.
+    const bool f_hls2 = m_policy.hlsExtraConnection != HLS_EXTRA_CONN_NEVER && !m_f_hlsOneConnection && m_playlistFormat == FORMAT_M3U8;
+    bool       f_pl = f_hls2 && m_m3u8_host.valid() && c_host.equals(m_m3u8_host.get());
+    if (f_pl) {
+        auto       seg = dismantle_host(m_segHost.valid() ? m_segHost.get() : "");
+        const bool sameServer = seg.hwoe == hwoe && seg.port == port && seg.ssl == m_f_ssl; // the playlist is on the server of the segments
+        if (m_policy.hlsExtraConnection == HLS_EXTRA_CONN_OTHER_HOST) {
+            if (sameServer) f_pl = false; // one connection serves both
+        } else if (!m_f_plFirstDone) { // HLS_EXTRA_CONN_ALWAYS: the first media playlist request goes over the open connection, the extra connection comes at the first reload
+            m_f_plFirstDone = true;
+            if (sameServer) f_pl = false;
+        }
+    }
+    if (f_hls2 && m_f_useOther) f_pl = !f_pl; // failover: the other connection, open to the same server
+    m_f_useOther = false;
+    TCP_Client&       tcp = f_pl ? m_plClient : client;
+    TCP_ClientSecure& tls = f_pl ? m_plClientSecure : clientsecure;
+    ps_ptr<char>&     connHost = f_pl ? m_plHost : (m_policy.hlsExtraConnection != HLS_EXTRA_CONN_NEVER ? m_segHost : m_currentHost); // last request on this connection
+
+    if (m_f_connectionClose) { // the server closes the connection of the last request
+        if (m_f_lastRequestPl) {
+            m_plClient.stop();
+            m_plClientSecure.stop();
+        } else {
+            client.stop();
+            clientsecure.stop();
+        }
+        m_f_connectionClose = false;
+    }
+    m_f_lastRequestPl = f_pl;
+
+    if (!connHost.valid()) connHost.assign("");
+    auto dismantledLastHost = dismantle_host(connHost.get());
     cur_hwoe = dismantledLastHost.hwoe;
 
     bool f_equal = true;
@@ -656,10 +731,7 @@ bool Audio::httpPrint(const char* host) {
         f_equal = false;
     }
     // Classic playlist entries often leave a stale keep-alive socket; force a fresh connection for the resolved stream URL.
-    if (m_playlistFormat != FORMAT_M3U8 && (m_dataMode == AUDIO_PLAYLISTINIT || m_dataMode == AUDIO_PLAYLISTDATA)) {
-        if (m_client && m_client->connected()) m_client->stop();
-        f_equal = false;
-    }
+    if (m_playlistFormat != FORMAT_M3U8 && (m_dataMode == AUDIO_PLAYLISTINIT || m_dataMode == AUDIO_PLAYLISTDATA)) { f_equal = false; }
 
     rqh.assignf("GET {}/{}", proxyPrefix(rqh_host.c_get()), path);
     rqh.append(" HTTP/1.1\r\n");
@@ -673,28 +745,40 @@ bool Audio::httpPrint(const char* host) {
 
     info(*this, Audio::evt_info, "next URL: \"{}\"", c_host.get());
 
-    if (f_equal == false || m_f_connectionClose) {
-        if (m_client->connected()) m_client->stop();
+    if (f_equal == false) {
+        tcp.stop();
+        tls.stop();
     }
-    m_f_connectionClose = false;
+    m_client = tcp.connected() ? static_cast<Network_Client*>(&tcp) : static_cast<Network_Client*>(&tls);
 
     if (!m_client->connected()) {
         if (m_f_ssl) {
-            m_client = &clientsecure;
+            m_client = &tls;
             if (m_f_ssl && port == 80) port = 443;
         } else {
-            m_client = &client;
+            m_client = &tcp;
         }
         if (f_equal) info(*this, Audio::evt_info, "The host has disconnected, reconnecting");
 
         if (!connectClient(hwoe.get(), port)) {
+            if (f_hls2 && hlsFailover("connect")) return httpPrint(host);
+            if (f_hls2 && (f_pl || m_plClient.connected() || m_plClientSecure.connected())) { // two connections in use: go on with one
+                m_plClient.stop(); // the playlist connection failed, or it may be what the server objects to; the segment connection stays
+                m_plClientSecure.stop();
+                m_plHost.reset();
+                m_f_lastRequestPl = false;
+                m_f_hlsOneConnection = true; // set before the retry, so that it cannot come here again
+                info(*this, Audio::evt_info, "HLS: an extra connection is not possible, using one connection");
+                return httpPrint(host);
+            }
             AUDIO_LOG_ERROR("connection lost {}", c_host.c_get());
             stopSong();
             return false;
         }
     }
+    connHost.clone_from(c_host);
     m_currentHost = c_host;
-    m_client->print(rqh.get());
+    if (m_client->print(rqh.get()) < 0 && f_hls2 && hlsFailover("send")) return httpPrint(host);
 
     if (extension.ends_with_icase(".mp3"))
         m_expectedCodec = CODEC_MP3;
@@ -3098,6 +3182,13 @@ uint32_t Audio::stopSong() {
                 if (isFile()) { info(*this, Audio::evt_info, "Closing web file \"{}\"", m_lastHost.c_get()); }
             }
             m_client->stop(); // also when the server has already closed: frees the socket and the TLS session
+            client.stop();
+            clientsecure.stop();
+            m_plClient.stop();
+            m_plClientSecure.stop();
+            m_plHost.reset();
+            m_segHost.reset();
+            m_f_lastRequestPl = false;
             if (m_audiofile) {
                 info(*this, Audio::evt_info, "Closing audio file \"{}\"", m_audiofile.name());
                 m_audiofile.close();
@@ -4950,6 +5041,11 @@ std::vector<ps_ptr<char>> Audio::readHeader() {
     while (true) { // read the header first and store it in m_httpRespHdrBuff
         int c = audioFileRead();
         if (c < 0) {
+            if (!m_client->connected()) { // closed by the server (or reset) and nothing left to read: no use waiting
+                AUDIO_LOG_WARN("connection closed before the response header");
+                hdr_lines.clear();
+                return hdr_lines;
+            }
             if (millis() - start > 5000) { // for the whole header, not for each byte
                 AUDIO_LOG_ERROR("timeout");
                 hdr_lines.clear();
@@ -5112,7 +5208,13 @@ bool Audio::parseHttpResponseHeader() { // this is the response to a GET / reque
     ps_ptr<char> redirectUrl;
 
     auto header = readHeader();
-    if (header.empty()) goto exit;
+    if (header.empty()) {
+        if (m_playlistFormat == FORMAT_M3U8 && hlsFailover("no response")) { // the request goes again over the other connection
+            httpPrint(m_currentHost.get());
+            return true; // m_dataMode is HTTP_RESPONSE_HEADER again, the next loop reads the new response
+        }
+        goto exit;
+    }
 
     for (auto& rhl : header) { // read the header line for line
         // rhl.println();
@@ -5164,6 +5266,8 @@ exit: // termination condition
     return false;
 
 lastToDo:
+    m_f_failoverTried = false;
+    (m_f_lastRequestPl ? m_plFailovers : m_segFailovers) = 0; // a request on this connection succeeded
     m_streamType = ST_WEBSTREAM;
     if (m_audioFileSize > 0) m_streamType = ST_WEBFILE; // content length found
     if (m_phreh.f_icy_data) m_streamType = ST_WEBSTREAM;

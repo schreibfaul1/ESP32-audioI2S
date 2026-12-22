@@ -130,6 +130,7 @@ class Audio {
     // How the library asks a server for a stream. These choices used to be fixed in the code and changed from release to
     // release; servers differ in what they want, so the application can now say it. Every text may be nullptr.
     using CertCheck = TCP_ClientSecure::CertCheck; // VERIFY, NONE, LOG
+    enum : uint8_t { HLS_EXTRA_CONN_NEVER = 0, HLS_EXTRA_CONN_OTHER_HOST = 1, HLS_EXTRA_CONN_ALWAYS = 2 }; // RequestPolicy::hlsExtraConnection
     struct RequestPolicy {
         const char* userAgent;         // User-Agent of the first request
         const char* userAgentFollowUp; // of the requests that follow (after a redirect, playlist entries, HLS); nullptr = same as userAgent
@@ -141,17 +142,19 @@ class Audio {
         const char* proxy;             // a proxy for all streams: "http://192.168.1.10:3128" (https through a CONNECT tunnel) or
                                        // "ssl://192.168.1.10:8787" (a proxy that makes the https connection itself, such as
                                        // ssl-media-proxy); nullptr = none
+        uint8_t     hlsExtraConnection; // HLS: an extra connection, for the media playlist: 0 never, 1 when it is on another host than the
+                                         // segments, 2 always (a failed request then goes over the other connection)
     };
     static constexpr uint16_t    PROXY_PORT = 3128;     // of an http proxy given without a port
     static constexpr uint16_t    PROXY_PORT_SSL = 8787; // of an ssl proxy given without a port
     static constexpr const char* UA_BROWSER = "Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0.0.0 Safari/537.36";
     static constexpr const char* UA_VLC = "VLC/3.0.21 LibVLC/3.0.21 AppleWebKit/537.36 (KHTML, like Gecko)";
     // What the library does when nothing is set (as before this option existed)
-    static constexpr RequestPolicy POLICY_CURRENT = {UA_BROWSER, nullptr, UA_VLC, false, true, nullptr, CertCheck::VERIFY, nullptr};
+    static constexpr RequestPolicy POLICY_CURRENT = {UA_BROWSER, nullptr, UA_VLC, false, true, nullptr, CertCheck::VERIFY, nullptr, HLS_EXTRA_CONN_NEVER};
     // Release 4.0.0: every request after the first one as VLC, Range only in the first request, certificates not checked
-    static constexpr RequestPolicy POLICY_V4_0_0 = {UA_BROWSER, UA_VLC, nullptr, true, false, nullptr, CertCheck::NONE, nullptr};
+    static constexpr RequestPolicy POLICY_V4_0_0 = {UA_BROWSER, UA_VLC, nullptr, true, false, nullptr, CertCheck::NONE, nullptr, HLS_EXTRA_CONN_NEVER};
     // Release 4.0.1: browser User-Agent throughout, VLC only as the second try, Range only in the first request
-    static constexpr RequestPolicy POLICY_V4_0_1 = {UA_BROWSER, nullptr, UA_VLC, true, false, nullptr, CertCheck::NONE, nullptr};
+    static constexpr RequestPolicy POLICY_V4_0_1 = {UA_BROWSER, nullptr, UA_VLC, true, false, nullptr, CertCheck::NONE, nullptr, HLS_EXTRA_CONN_NEVER};
     void        setRequestPolicy(const RequestPolicy& policy);
     bool        setAudioPlayTime(uint16_t sec);
     bool        setTimeOffset(int sec);
@@ -413,6 +416,8 @@ class Audio {
 
     TCP_Client       client;
     TCP_ClientSecure clientsecure;
+    TCP_Client       m_plClient;       // HLS: connection for the media playlist
+    TCP_ClientSecure m_plClientSecure; // HLS: connection for the media playlist (TLS)
     Network_Client*  m_client = nullptr;
 
     SemaphoreHandle_t mutex_audioTask;
@@ -448,6 +453,16 @@ class Audio {
     ps_ptr<char>             m_lastHost;        // Store the last URL to a webstream
     ps_ptr<char>             m_currentHost;     // can be changed by redirection or playlist
     ps_ptr<char>             m_m3u8_host;
+    ps_ptr<char>             m_plHost;                  // HLS: last request on the playlist connection
+    ps_ptr<char>             m_segHost;                 // HLS: last request on the segment connection
+    bool                     m_f_lastRequestPl = false; // HLS: the last request went over the playlist connection
+    bool                     m_f_hlsOneConnection = false; // HLS: an extra connection failed, one connection for the rest of this stream
+    bool                     m_f_plFirstDone = false;   // HLS: the first media playlist request has been made (it goes over the open connection)
+    bool                     m_f_useOther = false;      // HLS: send the next request over the other connection (failover)
+    bool                     m_f_failoverTried = false; // HLS: a failover was tried for the current request
+    uint8_t                  m_plFailovers = 0;          // HLS: failovers in a row away from the playlist connection
+    uint8_t                  m_segFailovers = 0;         // HLS: ... away from the segment connection
+    bool                     hlsFailover(const char* why);
     ps_ptr<char>             m_speechtxt;   // stores tts text
     ps_ptr<char>             m_streamTitle; // stores the last StreamTitle
     ps_ptr<char>             m_streamURL;   // stores the last StreamURL
@@ -556,6 +571,7 @@ class Audio {
         uint16_t     proxyPort = PROXY_PORT;
         bool         proxyDoesTls = false; // the "ssl" kind: asked for https streams too, over a plain connection
         ps_ptr<char> requestPrefix; // see proxyPrefix()
+        uint8_t      hlsExtraConnection = HLS_EXTRA_CONN_NEVER;
     } m_policy;
     uint32_t m_audioCurrentTime = 0; // seconds
     uint32_t m_audioDataStart = 0;   // in bytes
