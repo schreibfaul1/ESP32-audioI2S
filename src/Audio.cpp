@@ -3505,8 +3505,41 @@ bool Audio::readPlayListData() {
     uint32_t     ctl = 0;
     size_t       plSize = 0;
     uint32_t     t = millis();
+    ps_ptr<char> rb;            // read buffer, the connection is read in blocks
+    size_t       rbLen = 0;     // bytes in rb
+    size_t       rbPos = 0;     // next byte in rb
+    int32_t      firstSeg = -1;             // index in m_playlistContent of the first #EXTINF
+    int32_t      lastSeg[4] = {-1, -1, -1, -1}; // index in m_playlistContent of the latest #EXTINF lines, newest last
+    bool         f_lastPlayedFound = false;
+    const size_t rbSize = 4096;
 
-    auto detectTimeout = [&](uint32_t t, ps_ptr<char> l) -> bool {
+    // next byte of the playlist, -1 if none arrives in time. Never reads beyond the content length or the current chunk.
+    auto nextByte = [&]() -> int {
+        while (rbPos == rbLen) {
+            size_t want = rbSize;
+            if (plSize && plSize - ctl < want) want = plSize - ctl;
+            int32_t n = audioFileRead(reinterpret_cast<uint8_t*>(rb.get()), want);
+            if (n > 0) {
+                rbLen = n;
+                rbPos = 0;
+                break;
+            }
+            if (millis() - t > 2000) return -1;
+            vTaskDelay(2 / portTICK_PERIOD_MS);
+        }
+        return static_cast<uint8_t>(rb[rbPos++]);
+    };
+
+    // is this playlist line the segment that was played last? (m_playlistBuff holds its complete URL)
+    auto isLastPlayed = [&](ps_ptr<char>& line) -> bool {
+        size_t l = line.strlen();
+        size_t n = m_playlistBuff.strlen();
+        if (l == 0 || l > n) return false;
+        if (strcmp(m_playlistBuff.get() + n - l, line.get()) != 0) return false;
+        return l == n || line[0] == '/' || m_playlistBuff[n - l - 1] == '/';
+    };
+
+    auto detectTimeout = [&](uint32_t t, const char* l) -> bool {
         if (millis() - t > 2000) {
             AUDIO_LOG_WARN("Timeout while readPlayListData, {}", l);
             if (m_f_chunked) getChunkSize(0, true);
@@ -3541,13 +3574,14 @@ bool Audio::readPlayListData() {
     }
 
     pl.alloc(2048, "pl");
+    rb.alloc(rbSize, "plReadBuff");
     // delete all memory in m_playlistContent
     m_playlistContent.clear();
 
     t = millis();
     while (true) { // outer while
         if (detectTimeout(t, "outer while")) goto exit;
-        pl.clear(); // playlistLine
+        pl[0] = '\0'; // playlistLine; every exit of the loops below terminates it
 
         while (true) { // inner while
             if (detectTimeout(t, "inner while")) goto exit;
@@ -3556,11 +3590,16 @@ bool Audio::readPlayListData() {
                 if (detectTimeout(t, "super inner while")) goto exit;
 
                 if (ctl == plSize) break;
-                if (plSize == 0 && m_client->available() == 0) { // have no contentlength and no chunklen
+                if (plSize == 0 && rbPos == rbLen && m_client->available() == 0) { // have no contentlength and no chunklen
                     pl[pos] = '\0';
                     break;
                 }
-                pl[pos] = audioFileRead();
+                int b = nextByte();
+                if (b < 0) {
+                    detectTimeout(t, "no data");
+                    goto exit;
+                }
+                pl[pos] = b;
                 ctl++;
                 if (pl[pos] == '\n') {
                     pl[pos] = '\0';
@@ -3620,6 +3659,28 @@ bool Audio::readPlayListData() {
 
         // AUDIO_LOG_INFO("current playlist line: {}", pl.get());
         if (pl.size() > 0) m_playlistContent.emplace_back(pl);
+        // A live playlist can list hours of segments. Once a segment of it has been played, the entries before that segment are not
+        // needed any more: drop them while reading, so that a reload does not have to keep and process the whole list every time.
+        // If the segment is not in the playlist any more, the latest entries remain.
+        if (m_playlistFormat == FORMAT_M3U8 && m_playlistBuff.valid() && !f_lastPlayedFound) {
+            if (pl.starts_with("#EXTINF:")) {
+                int32_t idx = m_playlistContent.size() - 1;
+                if (firstSeg < 0) firstSeg = idx;
+                if (lastSeg[0] > firstSeg) { // keep the latest entries only
+                    int32_t n = lastSeg[0] - firstSeg;
+                    m_playlistContent.erase(m_playlistContent.begin() + firstSeg, m_playlistContent.begin() + lastSeg[0]);
+                    for (int32_t& k : lastSeg) k -= n;
+                    idx -= n;
+                }
+                lastSeg[0] = lastSeg[1];
+                lastSeg[1] = lastSeg[2];
+                lastSeg[2] = lastSeg[3];
+                lastSeg[3] = idx;
+            } else if (firstSeg >= 0 && pl[0] != '#' && isLastPlayed(pl)) {
+                m_playlistContent.erase(m_playlistContent.begin() + firstSeg, m_playlistContent.begin() + lastSeg[3]);
+                f_lastPlayedFound = true;
+            }
+        }
 
         // termination conditions
         // 1. The http response header returns a value for contentLength -> read chars until contentLength is reached
@@ -3628,6 +3689,11 @@ bool Audio::readPlayListData() {
         if (ctl == plSize) {
             if (m_f_chunked) {
                 chunkLen = getChunkSize(&readedBytes); // expected: "\r\n\0\r\n\r\n" if ready
+                while (chunkLen < 0) {                 // the next chunk size has not arrived yet, an incomplete playlist must not be used
+                    if (detectTimeout(t, "chunk size")) goto exit;
+                    vTaskDelay(2 / portTICK_PERIOD_MS);
+                    chunkLen = getChunkSize(&readedBytes);
+                }
                 if (chunkLen > 0) {
                     plSize += chunkLen;
                     continue; // next round
@@ -5745,6 +5811,14 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     m_sbyt.bytesLeft = 0;
     m_sbyt.nextSync = 0;
 
+    // m_codec is CODEC_NONE from the response header of a playlist until the playlist is parsed. During a reload of a playing HLS
+    // stream the segments already received are decoded on with the stream's codec (same rule as parsePlaylist_M3U8()).
+    uint8_t codec = m_codec;
+    if (codec == CODEC_NONE && m_playlistFormat == FORMAT_M3U8) {
+        if (!m_f_m3u8data || !m_f_playing) return 0; // first playlist load, or a sync search that needs the codec: wait
+        codec = (m_m3u8Codec == CODEC_MP3) ? CODEC_MP3 : CODEC_AAC;
+    }
+
     if (!m_f_playing) {
         if (!len) return 0;
         m_sbyt.channels = 2; // assume aac stereo
@@ -5758,7 +5832,6 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
 
     m_sbyt.bytesLeft = len;
 
-    if (m_codec == CODEC_NONE && m_playlistFormat == FORMAT_M3U8) return 0; // can happen when the m3u8 playlist is loaded
     if (!m_f_decode_ready) return 0;                                        // find sync first
 
     //-----------------------------------------------------------------
@@ -5783,7 +5856,7 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     }
     // status: bytesDecoded > 0 and res >= 0
 
-    switch (m_codec) {
+    switch (codec) {
         case CODEC_WAV: m_validSamples = m_decoder->getOutputSamples(); break;
         case CODEC_MP3: m_validSamples = m_decoder->getOutputSamples(); break;
         case CODEC_AAC:
