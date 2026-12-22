@@ -5811,6 +5811,14 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     m_sbyt.bytesLeft = 0;
     m_sbyt.nextSync = 0;
 
+    // m_codec is CODEC_NONE from the response header of a playlist until the playlist is parsed. During a reload of a playing HLS
+    // stream the segments already received are decoded on with the stream's codec (same rule as parsePlaylist_M3U8()).
+    uint8_t codec = m_codec;
+    if (codec == CODEC_NONE && m_playlistFormat == FORMAT_M3U8) {
+        if (!m_f_m3u8data || !m_f_playing) return 0; // first playlist load, or a sync search that needs the codec: wait
+        codec = (m_m3u8Codec == CODEC_MP3) ? CODEC_MP3 : CODEC_AAC;
+    }
+
     if (!m_f_playing) {
         if (!len) return 0;
         m_sbyt.channels = 2; // assume aac stereo
@@ -5824,7 +5832,6 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
 
     m_sbyt.bytesLeft = len;
 
-    if (m_codec == CODEC_NONE && m_playlistFormat == FORMAT_M3U8) return 0; // can happen when the m3u8 playlist is loaded
     if (!m_f_decode_ready) return 0;                                        // find sync first
 
     //-----------------------------------------------------------------
@@ -5849,7 +5856,7 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     }
     // status: bytesDecoded > 0 and res >= 0
 
-    switch (m_codec) {
+    switch (codec) {
         case CODEC_WAV: m_validSamples = m_decoder->getOutputSamples(); break;
         case CODEC_MP3: m_validSamples = m_decoder->getOutputSamples(); break;
         case CODEC_AAC:
