@@ -376,6 +376,9 @@ int TCP_ClientSecure::available() {
 
     unsigned char dummy = 0;
     const int     rc = mbedtls_ssl_read(ssl, &dummy, 0);
+    if(rc == MBEDTLS_ERR_NET_RECV_FAILED){ // .g. https://streams.90s90s.de/rock/mp3-192/streams.90s90s.de/play.m3u8
+        return 0; // connection terminated by peer
+    }
     if (rc < 0 && rc != MBEDTLS_ERR_SSL_WANT_READ && rc != MBEDTLS_ERR_SSL_WANT_WRITE && rc != MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) {
         if (!m_fatalError) AUDIO_LOG_ERROR("TLS read error, mbedtls -0x{:04x}", -rc);
         m_fatalError = true;

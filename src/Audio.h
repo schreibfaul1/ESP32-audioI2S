@@ -405,7 +405,7 @@ class Audio {
         uint16_t     FILE_LOOP_COUNTER = 0;            // repeats local files n times
     } settings;
 
-    std::atomic<uint32_t> m_dmaFreeDesc = 0;
+    std::atomic<int32_t> m_dmaUsedDesc = 0;
 
   private:
 #if HAS_ARDUINO_FS == 1
