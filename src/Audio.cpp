@@ -570,7 +570,6 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
         rqh.append(authorization);
         rqh.append("\r\n");
     }
-    rqh.append("Range: bytes=0-\r\n");
     rqh.append("Accept-Encoding: identity;q=1,*;q=0\r\n");
     rqh.append("Connection: keep-alive\r\n\r\n");
 
