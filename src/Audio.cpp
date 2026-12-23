@@ -50,11 +50,9 @@ __attribute__((weak)) void audio_process_raw_samples(int32_t* outBuff, int16_t v
     // Default: do nothing. User can provide their own implementation to process audio data.
 }
 //-------------------------------------------------------------------------------------------------------------------
-static bool IRAM_ATTR i2s_tx_sent_callback(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
+bool IRAM_ATTR Audio::i2s_tx_sent_callback(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx) {
     Audio* audio = static_cast<Audio*>(user_ctx);
-    if (audio->m_dmaUsedDesc.load(std::memory_order_acquire) > 0) { //
-        audio->m_dmaUsedDesc.fetch_sub(1, std::memory_order_release);
-    }
+    audio->m_dmaSentDesc.fetch_add(1, std::memory_order_relaxed);
     return false;
 }
 
@@ -117,7 +115,7 @@ esp_err_t Audio::I2Sstart() {
     if (!m_f_i2s_channel_enabled) {
         err = i2s_channel_enable(m_i2s_tx_handle);
         if (err == ESP_OK) m_f_i2s_channel_enabled = true;
-        m_dmaUsedDesc = 0;
+        m_dmaWritePending = false;
     }
     return err;
 }
@@ -3398,7 +3396,13 @@ void Audio::playChunk() {
     if (SamplesBuff.bufferFilled() == 0) return; // nothing to do
 
     if (m_f_firstChunkCall) {
-        if(m_dmaUsedDesc.load(std::memory_order_acquire) > 0) return; // wait for I2S is empty
+        // Allow one full DMA cycle after the previous stream's last write.
+        // Unsigned subtraction also works across a callback counter wrap.
+        if (m_dmaWritePending) {
+            const uint32_t elapsed = m_dmaSentDesc.load(std::memory_order_relaxed) - m_dmaSentAtLastWrite;
+            if (elapsed < m_i2s_chan_cfg.dma_desc_num) return;
+            m_dmaWritePending = false;
+        }
         m_f_firstChunkCall = false;
     }
 
@@ -3426,60 +3430,63 @@ void Audio::playChunk() {
     bool continueI2S = true;
     m_plCh.err = ESP_OK;
 
-    // i2s_tuning_info_t info{};
-    // if (i2s_channel_tune_rate(m_i2s_tx_handle, nullptr, &info) == ESP_OK) { //
-    //     printf("DMA water mark: %u%%, free desc: %li\n", (unsigned)info.water_mark, settings.DMA_DESC_NUM - m_dmaUsedDesc.load(std::memory_order_acquire));
-    // }
-
-    if (SamplesBuff.bufferFilled()) {
-
-        while (m_dmaUsedDesc.load(std::memory_order_acquire) < settings.DMA_DESC_NUM) { // let one dma_desc free
-
-            //------------------------------------------------------------------------------------------------------
-            // RingBuffer -> m_i2sWorkBuff
-            //------------------------------------------------------------------------------------------------------
-            size_t readWords = std::min(SamplesBuff.bufferFilled(), m_work_words);
-            readWords &= ~static_cast<size_t>(1);
-            if (readWords == 0) break;
-            SamplesBuff.peek_words(m_i2sWorkBuff.get(), readWords);
-            //-------------------------------------------------------------------------------------------------------
-            // samples manipulation
-            //-------------------------------------------------------------------------------------------------------
-            audio_process_raw_samples(m_i2sWorkBuff.get(), readWords);
-
-            if (settings.VU_LEVEL) calculateVUlevel(m_i2sWorkBuff.get(), readWords);
-            if (settings.SPECTRUM) calculateSpectrum(m_i2sWorkBuff.get(), readWords);
-            if (settings.IIR_FILTER) IIR_filter(m_i2sWorkBuff.get(), readWords);
-            if (m_f_forceMono) stereo2mono(m_i2sWorkBuff.get(), readWords);
-            if (settings.VOLUME_CONTROL) Gain(m_i2sWorkBuff.get(), readWords);
-            if (settings.ANTI_AUTOMUTE) antiAutoMute(m_i2sWorkBuff.get(), readWords);
-            if (bt_source.connected()) bt_source.getChunk(m_i2sWorkBuff.get(), readWords);
-
-            audio_process_i2s(m_i2sWorkBuff.get(), (int32_t)readWords, &continueI2S);
-            //--------------------------------------------------------------------------------------------------------
-            // m_i2sWorkBuff -> I2S
-            //--------------------------------------------------------------------------------------------------------
-
-            size_t bytesConsumed = 0, wordsConsumed = 0;
-            if (continueI2S) {
-                size_t validBytes = readWords * sizeof(int32_t);
-                m_plCh.err = i2s_channel_write(m_i2s_tx_handle, m_i2sWorkBuff.get(), validBytes, &bytesConsumed, 10);
-                wordsConsumed = bytesConsumed / sizeof(int32_t); // `bytesConsumed` is a multiple of 4, given that there are 4 bytes per sample
-            } else {
-                wordsConsumed = readWords;
-            }
-
-            if (wordsConsumed == 0) {
-                AUDIO_LOG_DEBUG("i2s write err={:X} consumed={} freeDesc={}", m_plCh.err, bytesConsumed, m_dmaUsedDesc.load());
-                m_dmaUsedDesc.fetch_add(1);
-                break;
-            }
-
-            if (wordsConsumed != readWords) { AUDIO_LOG_WARN("partial write: {} / {}", bytesConsumed, readWords * sizeof(int32_t)); }
-
-            SamplesBuff.wordsConsumed(wordsConsumed);
-            m_dmaUsedDesc.fetch_add(1);
+    constexpr uint32_t maxWaterMark = 90;
+    while (SamplesBuff.bufferFilled()) {
+        i2s_tuning_info_t info{};
+        const esp_err_t err = i2s_channel_tune_rate(m_i2s_tx_handle, nullptr, &info);
+        if (err != ESP_OK) {
+            AUDIO_LOG_ERROR("Cannot read I2S DMA water mark: {:X}", err);
+            break;
         }
+        if (info.water_mark >= maxWaterMark) break;
+
+        //------------------------------------------------------------------------------------------------------
+        // RingBuffer -> m_i2sWorkBuff
+        //------------------------------------------------------------------------------------------------------
+        size_t readWords = std::min(SamplesBuff.bufferFilled(), m_work_words);
+        readWords &= ~static_cast<size_t>(1);
+        if (readWords == 0) break;
+        SamplesBuff.peek_words(m_i2sWorkBuff.get(), readWords);
+        //-------------------------------------------------------------------------------------------------------
+        // samples manipulation
+        //-------------------------------------------------------------------------------------------------------
+        audio_process_raw_samples(m_i2sWorkBuff.get(), readWords);
+
+        if (settings.VU_LEVEL) calculateVUlevel(m_i2sWorkBuff.get(), readWords);
+        if (settings.SPECTRUM) calculateSpectrum(m_i2sWorkBuff.get(), readWords);
+        if (settings.IIR_FILTER) IIR_filter(m_i2sWorkBuff.get(), readWords);
+        if (m_f_forceMono) stereo2mono(m_i2sWorkBuff.get(), readWords);
+        if (settings.VOLUME_CONTROL) Gain(m_i2sWorkBuff.get(), readWords);
+        if (settings.ANTI_AUTOMUTE) antiAutoMute(m_i2sWorkBuff.get(), readWords);
+        if (bt_source.connected()) bt_source.getChunk(m_i2sWorkBuff.get(), readWords);
+
+        audio_process_i2s(m_i2sWorkBuff.get(), (int32_t)readWords, &continueI2S);
+        //--------------------------------------------------------------------------------------------------------
+        // m_i2sWorkBuff -> I2S
+        //--------------------------------------------------------------------------------------------------------
+
+        size_t bytesConsumed = 0, wordsConsumed = 0;
+        if (continueI2S) {
+            size_t validBytes = readWords * sizeof(int32_t);
+            m_plCh.err = i2s_channel_write(m_i2s_tx_handle, m_i2sWorkBuff.get(), validBytes, &bytesConsumed, 10);
+            if (bytesConsumed > 0) {
+                m_dmaSentAtLastWrite = m_dmaSentDesc.load(std::memory_order_relaxed);
+                m_dmaWritePending = true;
+            }
+            wordsConsumed = bytesConsumed / sizeof(int32_t); // `bytesConsumed` is a multiple of 4, given that there are 4 bytes per sample
+        } else {
+            wordsConsumed = readWords;
+        }
+
+        if (wordsConsumed == 0) {
+            AUDIO_LOG_DEBUG("i2s write err={:X} consumed={}", m_plCh.err, bytesConsumed);
+            break;
+        }
+
+        if (wordsConsumed != readWords) { AUDIO_LOG_WARN("partial write: {} / {}", bytesConsumed, readWords * sizeof(int32_t)); }
+
+        SamplesBuff.wordsConsumed(wordsConsumed);
+        if (m_plCh.err != ESP_OK) break;
     }
 
     //------------------------------------------------------------------------------------------------------------------------------------------------
@@ -6592,7 +6599,7 @@ void Audio::reconfigI2S() {
     }
     i2s_channel_reconfig_std_clock(m_i2s_tx_handle, &m_i2s_std_cfg.clk_cfg);
     i2s_channel_enable(m_i2s_tx_handle);
-    m_dmaUsedDesc = 0;
+    m_dmaWritePending = false;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::calculateVUlevel(int32_t* buff, size_t len) {
