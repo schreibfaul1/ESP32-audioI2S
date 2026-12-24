@@ -628,6 +628,17 @@ class Audio {
         void                           reset() { queue.clear(); }
     } m_info_queue;
 
+    // The newest VU and the newest spectrum reading (under mutex_info). Only the newest one is worth
+    // showing, so the playback task overwrites it here and loop() hands it out once. Nothing is queued,
+    // so readings cannot pile up while loop() waits for the network, and nothing is allocated or
+    // formatted per reading in the playback task.
+    struct meter_reading_t {
+        std::vector<uint32_t> vec1;
+        std::vector<uint32_t> vec2;
+        bool                  fresh = false;
+    } m_meter_vu, m_meter_spectrum;
+    bool deliverMeter(event_t e, meter_reading_t& m);
+
     inline uint8_t sampleToVU(int32_t sample) {
         uint32_t mag;
         if (sample < 0)
@@ -710,14 +721,18 @@ class Audio {
     }
     //-------------------------------------------------------------------------------------------------------------------
     static bool info(Audio& instance, event_t e, const std::vector<uint32_t>& v, const std::vector<uint32_t>& p = {}) {
+        if (e == Audio::evt_vu || e == Audio::evt_spectrum) { // not queued: see meter_reading_t
+            std::lock_guard<std::mutex> lock(instance.mutex_info);
+            if (!audio_info_callback) return false;
+            meter_reading_t& m = (e == Audio::evt_vu) ? instance.m_meter_vu : instance.m_meter_spectrum;
+            m.vec1.assign(v.begin(), v.end());
+            m.vec2.assign(p.begin(), p.end());
+            m.fresh = true;
+            return true;
+        }
         ps_ptr<char> txt;
         switch (e) {
             case Audio::evt_image: txt.assignf("APIC found at pos {}", v[0]); break;
-            case Audio::evt_vu: txt.assignf("l: {:03}, r: {:03}, pl: {:03}, pr: {:03}", v[0], v[1], v[2], v[3]); break;
-            case Audio::evt_spectrum:
-                txt.assignf("0...14: {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8],
-                            v[9], v[10], v[11], v[12], v[13], v[14]);
-                break;
             default: txt.assign("???"); break;
         }
         return enqueueInfo(instance, e, std::move(txt), 0, 0, std::vector<uint32_t>(v), std::vector<uint32_t>(p));
