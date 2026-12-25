@@ -8120,7 +8120,39 @@ bool Audio::get_info() {
 
         audio_info_callback(i);
     }
+    if (deliverMeter(evt_vu, m_meter_vu)) any = true;
+    if (deliverMeter(evt_spectrum, m_meter_spectrum)) any = true;
     return any;
+}
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Hands out the newest VU or spectrum reading, if there is one that was not handed out yet. The text is
+// made here, in the task that calls loop(), not in the playback task.
+bool Audio::deliverMeter(event_t e, meter_reading_t& m) {
+
+    msg_t i = {0};
+    {
+        std::lock_guard<std::mutex> lock(mutex_info);
+        if (!m.fresh || !audio_info_callback) return false;
+        m.fresh = false;
+        i.vec1 = m.vec1;
+        i.vec2 = m.vec2;
+    }
+    const std::vector<uint32_t>& v = i.vec1;
+    ps_ptr<char>                 txt;
+    if (e == evt_vu && v.size() >= 4)
+        txt.assignf("l: {:03}, r: {:03}, pl: {:03}, pr: {:03}", v[0], v[1], v[2], v[3]);
+    else if (e == evt_spectrum && v.size() >= 15)
+        txt.assignf("0...14: {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}, {:03}", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
+                    v[10], v[11], v[12], v[13], v[14]);
+    else
+        txt.assign("???");
+    i.msg = txt.c_get();
+    i.e = e;
+    i.s = eventStr[e];
+    i.i2s_num = m_i2s_items.i2s_num;
+
+    audio_info_callback(i);
+    return true;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::trim(char* str) {
