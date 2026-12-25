@@ -149,8 +149,11 @@ class Audio {
     static constexpr uint16_t    PROXY_PORT_SSL = 8787; // of an ssl proxy given without a port
     static constexpr const char* UA_BROWSER = "Mozilla/5.0 (X11; Linux x86_64) Chrome/146.0.0.0 Safari/537.36";
     static constexpr const char* UA_VLC = "VLC/3.0.21 LibVLC/3.0.21 AppleWebKit/537.36 (KHTML, like Gecko)";
-    // What the library does when nothing is set (as before this option existed)
-    static constexpr RequestPolicy POLICY_CURRENT = {UA_BROWSER, nullptr, UA_VLC, true, true, nullptr, CertCheck::VERIFY, nullptr, HLS_EXTRA_CONN_NEVER};
+    // The library's own name; setRequestPolicy() adds the version: "ESP32-audioI2S/4.0.1u"
+    static constexpr const char* UA_LIBRARY = "ESP32-audioI2S";
+    // What the library does when nothing is set: its own name (servers that give a browser their web page give a player the
+    // stream, and some servers refuse a name with VLC), the browser once more when the answer is a web page
+    static constexpr RequestPolicy POLICY_CURRENT = {UA_LIBRARY, nullptr, UA_BROWSER, true, true, nullptr, CertCheck::VERIFY, nullptr, HLS_EXTRA_CONN_NEVER};
     // Release 4.0.0: every request after the first one as VLC, Range only in the first request, certificates not checked
     static constexpr RequestPolicy POLICY_V4_0_0 = {UA_BROWSER, UA_VLC, nullptr, true, false, nullptr, CertCheck::NONE, nullptr, HLS_EXTRA_CONN_NEVER};
     // Release 4.0.1: browser User-Agent throughout, VLC only as the second try, Range only in the first request

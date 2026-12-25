@@ -255,8 +255,10 @@ void Audio::setConnectionTimeout(uint16_t timeout_ms, uint16_t timeout_ms_ssl) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 void Audio::setRequestPolicy(const RequestPolicy& policy) {
     // Takes effect with the next connecttohost(). The texts are copied.
-    auto copy = [](ps_ptr<char>& to, const char* from) {
-        if (from && from[0])
+    auto copy = [this](ps_ptr<char>& to, const char* from) {
+        if (from && strcmp(from, UA_LIBRARY) == 0)
+            to.assignf("{}/{}", UA_LIBRARY, getVersion());
+        else if (from && from[0])
             to.assign(from);
         else
             to.reset();
