@@ -152,5 +152,6 @@ class TCP_ClientSecure : public Network_Client {
 
   private:
     bool connectOnce(const char* host, uint16_t port, uint32_t timeoutMs, bool verify, bool* certRefused);
+    inline uint32_t IRAM_ATTR millis() { return (uint32_t)(esp_timer_get_time() / 1000ULL); }
 };
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
