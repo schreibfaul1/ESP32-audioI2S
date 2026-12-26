@@ -757,7 +757,7 @@ class Audio {
     }
     //----------------------------------------------------------------------------------------------------------------------
   public:
-    template <typename... Args> static void AUDIO_LOG_IMPL(uint8_t level, const char* path, int line, const char* func, const char* fmt, Args&&... args) {
+    template <typename... Args> __attribute__((cold)) static void AUDIO_LOG_IMPL(uint8_t level, const char* path, int line, const char* func, const char* fmt, Args&&... args) {
 
 #define ANSI_ESC_RESET   "\033[0m"
 #define ANSI_ESC_BLACK   "\033[30m"
@@ -784,40 +784,19 @@ class Audio {
         } else
             return;
 
-        ps_ptr<char> logStr = path;
-        while (logStr.contains("/")) { logStr.remove_before('/', false); }
-        logStr.appendf(":{} {}] ", line, func ? func : "");
-        logStr.insert("[", 0);
-        logStr.append(color);
+        ps_ptr<char> logStr = log_begin(path, line, func, color);
 
         int add_len = std::snprintf(nullptr, 0, fmt, std::forward<Args>(args)...);
         if (add_len > 0) {
             logStr.appendf(fmt, std::forward<Args>(args)...); // <-- neue appendf()
         }
-        logStr.append(ANSI_ESC_RESET);
-
-        msg_t msg;
-        msg.msg = logStr.get();
-        const char* tag[7] = {"", "LOGE", "LOGW", "LOGI", "LOGD", "LOGV", ""};
-        msg.s = tag[level];
-        msg.e = Audio::evt_log;
-
-        if (audio_info_callback)
-            audio_info_callback(msg);
-        else {
-            if (level == 1)
-                printf(ANSI_ESC_RED "%s\n" ANSI_ESC_RESET, logStr.c_get());
-            else if (level == 2)
-                printf(ANSI_ESC_YELLOW "%s\n" ANSI_ESC_RESET, logStr.c_get());
-            else if (level == 3)
-                printf(ANSI_ESC_GREEN "%s\n" ANSI_ESC_RESET, logStr.c_get());
-            else if (level == 4)
-                printf(ANSI_ESC_CYAN "%s\n" ANSI_ESC_RESET, logStr.c_get());
-            else
-                printf(ANSI_ESC_WHITE "%s\n" ANSI_ESC_RESET, logStr.c_get());
-        }
+        log_end(level, logStr);
         logStr.reset();
     }
+
+    // The parts of AUDIO_LOG_IMPL() that do not depend on the arguments: compiled once (Audio.cpp), kept out of the callers
+    __attribute__((cold, noinline)) static ps_ptr<char> log_begin(const char* path, int line, const char* func, const char* color);
+    __attribute__((cold, noinline)) static void         log_end(uint8_t level, ps_ptr<char>& logStr);
 
 // Macro for comfortable calls
 #define AUDIO_LOG_ERROR(fmt, ...)   Audio::AUDIO_LOG_IMPL(1, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
