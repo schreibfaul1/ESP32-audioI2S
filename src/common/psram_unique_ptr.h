@@ -264,6 +264,11 @@ class ps_ptr {
     template <typename U = T, typename... Args>
         requires std::is_same_v<U, char>
     void appendf(const char* fmt, Args&&... args);
+
+    // The parts of assignf()/appendf() that do not depend on the arguments: not inline, so ps_ptr<char> has one copy (psram_unique_ptr.cpp)
+    bool placeholders_match(const char* fmt, size_t arg_count, const char* who, const char* file, int line);
+    void assign_formatted(const std::string& tmp, const char* file, int line);
+    void append_formatted(const std::string& tmp, const char* file, int line);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
     // General version: for any T (e.g. Int, Float, Structs)
     int index_of(const T& value, std::size_t start = 0) const;
@@ -495,6 +500,8 @@ class ps_ptr {
     };
 
     inline format_spec parse_format(const char* fmt);
+
+    const char* format_next(std::string& out, const char* fmt, format_spec& fs);
 
     template <typename V> std::string format_value(const V& value, const format_spec& fs);
 
