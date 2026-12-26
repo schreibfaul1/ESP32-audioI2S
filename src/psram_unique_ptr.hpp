@@ -1193,8 +1193,8 @@ class ps_ptr {
         }
 
         // alten Text kopieren
-        if (old_data && old_len > 0) {
-            std::memcpy(mem.get(), old_data, old_len);
+        if (old_data) {
+            if (old_len > 0) std::memcpy(mem.get(), old_data, old_len);
             free(old_data);
         }
 
