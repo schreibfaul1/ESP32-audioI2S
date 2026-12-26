@@ -663,7 +663,7 @@ template <typename T> inline void ps_ptr<T>::swap(ps_ptr<T>& other) noexcept {
 template <typename T> inline void ps_ptr<T>::swap_with_pointer(T*& raw_ptr) noexcept {
     T* temp = get();
     mem.release();                                   // Gib Besitz auf, ohne zu löschen
-    mem = std::unique_ptr<T, PsramDeleter>(raw_ptr); // Übernehme neuen Zeiger
+    mem = std::unique_ptr<T[], PsramDeleter>(raw_ptr); // Übernehme neuen Zeiger
     raw_ptr = temp;
 }
 
@@ -2038,6 +2038,8 @@ template <typename T> inline int16_t ps_ptr<T>::to_int16(int base) const {
 template <typename T> inline int8_t ps_ptr<T>::to_int8(int base) const {
     return to_integer<int8_t>(base);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  T O F L O A T  📌📌📌
 
 template <typename T> inline float ps_ptr<T>::to_float() const {
     static_assert(std::is_same_v<T, char>, "toFloat() is only valid for ps_ptr<char>");
@@ -2085,6 +2087,11 @@ template <typename T> inline float ps_ptr<T>::to_float() const {
     }
     return value;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  B I G _ E N D I A N  📌📌📌
+// Reads up to 8 bytes from a uint8_t array in big-endian order and stores the value as a hexadecimal string (e.g., "0x12345678").
+// Example: uint8_t data[] = {0x12, 0x34, 0x56, 0x78}; → stores "0x12345678"
+// If size > 8, only the first 8 bytes are processed. If size = 0 or data = nullptr, stores "0x0".
 
 template <typename T>
 template <typename U>
@@ -2106,6 +2113,11 @@ inline void ps_ptr<T>::big_endian(const uint8_t* data, uint8_t size) {
     snprintf(buffer, sizeof(buffer), "0x%llx", result);
     assign(buffer);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  L I T T L E _ E N D I A N  📌📌📌
+// Reads up to 8 bytes from a uint8_t array in little-endian order and stores the value as a hexadecimal string (e.g., "0x12345678").
+// Example: uint8_t data[] = {0x78, 0x56, 0x34, 0x12}; → stores "0x12345678"
+// If size > 8, only the first 8 bytes are processed. If size = 0 or data = nullptr, stores "0x0".
 
 template <typename T>
 template <typename U>
@@ -2127,6 +2139,12 @@ inline void ps_ptr<T>::little_endian(const uint8_t* data, uint8_t size) {
     snprintf(buffer, sizeof(buffer), "0x%llx", result);
     assign(buffer);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E M O V E _ C H A R S   📌📌📌
+
+// ps_ptr<char> txt;
+// txt.copy_from("[00:12.45]", "time");
+// txt.remove_chars("[]:.");   // → 001245
 
 template <typename T> inline void ps_ptr<T>::remove_chars(const char* chars) {
     if (!valid() || !chars) return;
@@ -2141,6 +2159,13 @@ template <typename T> inline void ps_ptr<T>::remove_chars(const char* chars) {
     *dst = '\0';
     name = n;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E P L A C E   📌📌📌
+
+// ps_ptr<char> path;
+// path.assign("/user/temp/file.tmp");
+// path.replace("temp", "music");
+// result: "/user/music/file.tmp"
 
 template <typename T> inline bool ps_ptr<T>::replace(const char* from, const char* to) {
     if (!valid() || !from || !*from || !to) return false;
@@ -2170,6 +2195,12 @@ template <typename T> inline bool ps_ptr<T>::replace(const char* from, const cha
     this->copy_from(result.data(), result.size() - 1);
     return true;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  T R I M   📌📌📌
+
+// ps_ptr<char> text3;
+// text3.assign("  Hello, World!  ");
+// text3.trim();  // → "Hello, World!"
 
 template <typename T>
 template <typename U>
@@ -2196,6 +2227,16 @@ inline void ps_ptr<T>::trim() {
         std::memmove(str, start, new_len + 1);
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  T R U N C A T E _ A T   📌📌📌
+
+// ps_ptr<char>t;
+// t.assign("Hello, World");
+// t.truncate_at(',');  --> "Hello"
+
+// ps_ptr<char>t;
+// t.assign("Hello, World");
+// t.truncate_at('5');  --> "Hello"
 
 template <typename T> inline void ps_ptr<T>::truncate_at(char ch) {
     if (!valid()) return;
@@ -2214,6 +2255,11 @@ template <typename T> inline void ps_ptr<T>::truncate_at(std::size_t pos) {
     else
         printf("[%s:%i]" ANSI_ESC_RED " truncate pos %i out of length %i" ANSI_ESC_RESET "\n", __FILE__, __LINE__, pos, len);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E M O V E _ P R E F I X   📌📌📌
+// ps_ptr<char> t;
+// t.assign("../../2093120-b/RISMI/stream01/streamPlaylist.m3u8");
+// t.remove_prefix("../../");  // Result: "2093120-b/RISMI/stream01/streamPlaylist.m3u8"
 
 template <typename T> inline void ps_ptr<T>::remove_prefix(const char* prefix) {
     if (!valid() || !prefix) return;
@@ -2225,6 +2271,11 @@ template <typename T> inline void ps_ptr<T>::remove_prefix(const char* prefix) {
         std::memmove(str, str + prefix_len, len - prefix_len + 1); // inkl. '\0'
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E M O V E _ B E F O R E   📌📌📌
+// t.assign("../../2093120-b/RISMI/stream01/streamPlaylist.m3u8");
+// t.remove_before('/');  // removed until the first '/'
+// Result: "../2093120-b/RISMI/stream01/streamPlaylist.m3u8"
 
 template <typename T> inline void ps_ptr<T>::remove_before(char ch, bool includeChar) {
     if (!valid()) return;
@@ -2237,6 +2288,11 @@ template <typename T> inline void ps_ptr<T>::remove_before(char ch, bool include
         std::memmove(str, pos, remaining + 1); // inkl. '\0'
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E M O V E _ B E F O R E   ( B Y   I N D E X )  📌📌📌
+// t.assign("HelloWorld");
+// t.remove_before(5);         // entfernt "Hello"
+// t.remove_before(5, false);  // entfernt nur "Hell", das Zeichen an idx bleibt
 
 template <typename T> inline void ps_ptr<T>::remove_before(int idx, bool includeIdx) {
     if (!valid()) return;
@@ -2252,6 +2308,10 @@ template <typename T> inline void ps_ptr<T>::remove_before(int idx, bool include
     std::size_t remaining = std::strlen(pos);
     std::memmove(str, pos, remaining + 1); // inkl. '\0'
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  S H I F T _ L E F T   📌📌📌
+// Show the contents of the buffer around n bytes to the left and fill the rest with zeros
+// Consider UTF-16 data and the size of the allocated memory
 
 template <typename T> inline void ps_ptr<T>::shift_left(int n) {
     if (!mem || allocated_size == 0) {
@@ -2279,10 +2339,18 @@ template <typename T> inline void ps_ptr<T>::shift_left(int n) {
     // fill the rest of the memory with zeros
     std::memset(str + remaining, 0, n);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  C O N T A I N S  📌📌📌
+
+// if (t.contains("xyz")) {
+// "xyz" occurs in t
+// }
 
 template <typename T> inline bool ps_ptr<T>::contains(const char* substr) const {
     return substr && this->valid() && std::strstr(this->get(), substr);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  C O N T A I N S _ W I T H _ I C A S E    📌📌📌
 
 template <typename T> inline bool ps_ptr<T>::contains_with_icase(const char* substr) const {
     if (!substr || !this->valid()) { return false; }
@@ -2299,22 +2367,39 @@ template <typename T> inline bool ps_ptr<T>::contains_with_icase(const char* sub
 
     return haystack_lower.find(needle_lower) != std::string::npos;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  C L E A R   📌📌📌
 
 template <typename T> inline void ps_ptr<T>::clear() {
     if (mem && allocated_size > 0) { std::memset(mem.get(), 0, allocated_size); }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  S I Z E   📌📌📌
 
 template <typename T> inline size_t ps_ptr<T>::size() const {
     return allocated_size;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  E M P T Y   📌📌📌
 
 template <typename T> inline bool ps_ptr<T>::empty() const noexcept {
     return allocated_size == 0;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  V A L I D   📌📌📌
 
 template <typename T> inline bool ps_ptr<T>::valid() const {
     return mem != nullptr;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  F I F O _ P U S H   📌📌📌
+
+// ps_ptr<uint8_t> delay_line = {};
+// delay_line.calloc(128);
+// delay_line.fifo_reset();
+// for(int i = 0; i < 128) delay_line.fifo_push(i);
+// uint a = delay_line.fifo_pop();
+// uint b = delay_line.fifo_pop();
 
 template <typename T> template <typename U> inline void ps_ptr<T>::fifo_push(const U& value) {
     if (!mem || !allocated_size || m_num_elements == 0) return;
@@ -2323,6 +2408,8 @@ template <typename T> template <typename U> inline void ps_ptr<T>::fifo_push(con
 
     if (++m_fifoWrite == m_num_elements) m_fifoWrite = 0;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  F I F O _ P O P   📌📌📌
 
 template <typename T> template <typename U> inline U ps_ptr<T>::fifo_pop() {
     if (!mem || !allocated_size || m_num_elements == 0) return U{};
@@ -2333,22 +2420,38 @@ template <typename T> template <typename U> inline U ps_ptr<T>::fifo_pop() {
 
     return value;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  F I F O  📌📌📌
+// fifo_push() and fifo(pop) in one line
 
 template <typename T> template <typename U> inline U ps_ptr<T>::fifo(const T& value) {
     U out = fifo_pop<U>();
     fifo_push(value);
     return out;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  F I F O _ R E S E T  📌📌📌
 
 template <typename T> inline void ps_ptr<T>::fifo_reset() {
     m_fifoRead = 0;
     m_fifoWrite = 0;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E S E T   📌📌📌
 
 template <typename T> inline void ps_ptr<T>::reset() {
     mem.reset();
     allocated_size = 0;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  H E X _ D U M P  📌📌📌
+// ps_ptr<char>buff;
+// buff.calloc(10);
+// buff.assign("eng\n");
+// buff.hex_dump(6);
+//
+// 0x65 0x6E 0x67 0x0A 0x00 0x00
+// e    n    g    LF   NUL  NUL
 
 template <typename T> inline void ps_ptr<T>::hex_dump(uint16_t n) {
     if (!valid()) {
@@ -2398,6 +2501,11 @@ template <typename T> inline void ps_ptr<T>::hex_dump(uint16_t n) {
     }
     printf("\n");
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  O P E R A T O R  📌📌📌 (within class)
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+// Copy-Assignment (only for char sensible)
 
 template <typename T> inline ps_ptr<T>& ps_ptr<T>::operator=(const ps_ptr& other) {
     if (this != &other) {
@@ -2456,6 +2564,8 @@ template <typename T> inline T& ps_ptr<T>::operator*() const {
     return *get();
 }
 
+// Safe operator[] with logging
+
 template <typename T> inline T& ps_ptr<T>::operator[](std::size_t index) noexcept {
     if (index >= allocated_size) {
         printf("[%s:%i]" ANSI_ESC_RED " ps_ptr[]: Index %zu out of bounds (size = %zu, name = %s)", __FILE__, __LINE__, index, allocated_size, name ? name : "unnamed");
@@ -2466,11 +2576,13 @@ template <typename T> inline T& ps_ptr<T>::operator[](std::size_t index) noexcep
 
 template <typename T> inline const T& ps_ptr<T>::operator[](std::size_t index) const noexcept {
     if (index >= allocated_size) {
-        printf("[%s:%i]" ANSI_ESC_RED " [%s:%i] ps_ptr[]: Index %zu out of bounds (size = %zu, name = %s)", __FILE__, __LINE__, index, allocated_size, name ? name : "unnamed");
+        printf("[%s:%i]" ANSI_ESC_RED " ps_ptr[]: Index %zu out of bounds (size = %zu, name = %s)", __FILE__, __LINE__, index, allocated_size, name ? name : "unnamed");
         return dummy;
     }
     return mem[index];
 }
+
+// C++20: Spaceship-Operator — Automatically creates all comparison operators
 
 template <typename T> inline auto ps_ptr<T>::operator<=>(const ps_ptr& other) const noexcept {
     if constexpr (std::is_same_v<T, char>) {
@@ -2484,6 +2596,8 @@ template <typename T> inline auto ps_ptr<T>::operator<=>(const ps_ptr& other) co
     }
 }
 
+// ps_ptr<char> a = "Hallo"; a += " Welt";
+
 template <typename T>
 template <typename U>
     requires std::is_same_v<U, char>
@@ -2492,6 +2606,8 @@ inline ps_ptr<char>& ps_ptr<T>::operator+=(const char* rhs) {
     return *this;
 }
 
+// ps_ptr<char> a = "Hallo", b = " Welt"; a += b;
+
 template <typename T>
 template <typename U>
     requires std::is_same_v<U, char>
@@ -2499,6 +2615,8 @@ inline ps_ptr<char>& ps_ptr<T>::operator+=(const ps_ptr<char>& rhs) {
     append(rhs);
     return *this;
 }
+
+// Iterator compatible accesses (make ps_ptr STL compatible)
 
 template <typename T> inline T* ps_ptr<T>::begin() noexcept {
     return mem.get();
@@ -2524,6 +2642,8 @@ template <typename T> inline const T* ps_ptr<T>::cend() const noexcept {
     return mem.get() + allocated_size;
 }
 
+// 🔹 Optional: pointer arithmetic (syntactic only)
+
 template <typename T> inline T* ps_ptr<T>::operator+(std::size_t offset) noexcept {
     return mem.get() + offset;
 }
@@ -2536,6 +2656,8 @@ template <typename T> inline void ps_ptr<T>::fill(const T& value) {
     std::fill(begin(), end(), value);
 }
 
+// Access as std::span – secure view of the data
+
 template <typename T> inline std::span<T> ps_ptr<T>::span() noexcept {
     return std::span<T>(mem.get(), allocated_size);
 }
@@ -2543,6 +2665,13 @@ template <typename T> inline std::span<T> ps_ptr<T>::span() noexcept {
 template <typename T> inline std::span<const T> ps_ptr<T>::span() const noexcept {
     return std::span<const T>(mem.get(), allocated_size);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  F O R M A T  📌📌📌 (fmt lib within class)
+// ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+// {:<20}     align left 20 chars fill up with spaces
+// {:>20}     align right
+// {:^20}     center
 
 template <typename T> template <typename V> inline std::string ps_ptr<T>::to_string_any(const V& v) {
     using Raw = std::remove_cv_t<std::remove_reference_t<V>>;
@@ -2871,6 +3000,11 @@ template <typename T> inline void ps_ptr<T>::apply_width(std::string& s, const f
 }
 
 // ps_ptr operators
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  O P E R A T O R  📌📌📌 (witout class)
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+// ps_ptr<char> a = "Hello "; ps_ptr<char> b = "World"; ps_ptr<char> c = a + b;  // results in new string
 
 template <typename T>
     requires std::is_same_v<T, char>
@@ -3025,7 +3159,29 @@ std::ostream& operator<<(std::ostream& os, const ps_ptr<T>& str) {
 }
 
 // ps_array2d
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌   2 D  A R R A Y   📌📌📌
+//
+// 2D Array in PSRAM with Bounds-Check, printf() and reset()
+//
+// ps_array2d<int32_t> s_samples; // standard constructor
+// s_samples.alloc(2, 1152);      // mem alloc for [2][1152]
+//
+// int ch = 0; // exanple: channel 0
+//
+// declaration of PCM1 as a pointer on the first element of the line (similar to samples [CH])
+// int32_t* pcm1;
+//
+// pcm1 = s_samples.get_raw_row_ptr(ch);
+//
+// use 'pcm1' now, as if it were an int32_t array of size 1152
+// pcm1[0] = 42;
+// pcm1[1151] = 99;
+//
+// s_samples.reset();
+//
 
+// Hilfsfunktion zum Setzen des Namens
 template <typename T> inline void ps_array2d<T>::set_name(const char* new_name) {
     if (name) {
         free(name);
@@ -3046,9 +3202,13 @@ template <typename T> inline void ps_array2d<T>::set_name(const char* new_name) 
     }
 }
 
+// Konstruktor mit Namen
+
 template <typename T> inline ps_array2d<T>::ps_array2d(const char* name_str) {
     set_name(name_str);
 }
+
+// Destruktor
 
 template <typename T> inline ps_array2d<T>::~ps_array2d() {
     if (mem) {
@@ -3062,6 +3222,8 @@ template <typename T> inline ps_array2d<T>::~ps_array2d() {
     }
 }
 
+// Move-Constructor
+
 template <typename T> inline ps_array2d<T>::ps_array2d(ps_array2d&& other) noexcept {
     mem = std::move(other.mem);
     rows = other.rows;
@@ -3071,6 +3233,8 @@ template <typename T> inline ps_array2d<T>::ps_array2d(ps_array2d&& other) noexc
     other.cols = 0;
     other.name = nullptr;
 }
+
+// Move-Assignment-Operator
 
 template <typename T> inline ps_array2d<T>& ps_array2d<T>::operator=(ps_array2d&& other) noexcept {
     if (this != &other) {
@@ -3088,6 +3252,8 @@ template <typename T> inline ps_array2d<T>& ps_array2d<T>::operator=(ps_array2d&
     }
     return *this;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  A L L O C  📌📌📌
 
 template <typename T> inline void ps_array2d<T>::alloc(size_t r, size_t c, const char* alloc_name, bool usePSRAM) {
     reset();
@@ -3107,6 +3273,8 @@ template <typename T> inline void ps_array2d<T>::alloc(size_t r, size_t c, const
         cols = 0;
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  C A L L O C  📌📌📌
 
 template <typename T> inline void ps_array2d<T>::calloc(size_t r, size_t c, const char* alloc_name, bool usePSRAM) {
     reset();
@@ -3129,6 +3297,8 @@ template <typename T> inline void ps_array2d<T>::calloc(size_t r, size_t c, cons
         cols = 0;
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E S E T   📌📌📌
 
 template <typename T> inline void ps_array2d<T>::reset() {
     mem.reset();
@@ -3136,6 +3306,8 @@ template <typename T> inline void ps_array2d<T>::reset() {
     cols = 0;
     // Name is not released, remains up to the destructor
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  O P E R A T O R []   📌📌📌
 
 template <typename T> inline T* ps_array2d<T>::operator[](size_t row) {
     return mem.get() + row * cols;
@@ -3144,6 +3316,8 @@ template <typename T> inline T* ps_array2d<T>::operator[](size_t row) {
 template <typename T> inline const T* ps_array2d<T>::operator[](size_t row) const {
     return mem.get() + row * cols;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  G E T   📌📌📌
 
 template <typename T> inline T* ps_array2d<T>::get() {
     return mem.get();
@@ -3152,6 +3326,8 @@ template <typename T> inline T* ps_array2d<T>::get() {
 template <typename T> inline const T* ps_array2d<T>::get() const {
     return mem.get();
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  V A L I D / S I Z E   📌📌📌
 
 template <typename T> inline bool ps_array2d<T>::valid() const {
     return mem.get() != nullptr;
@@ -3166,7 +3342,32 @@ template <typename T> inline size_t ps_array2d<T>::get_cols() const {
 }
 
 // ps_array3d
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// psram_unique_ptr.h (Auszug mit ps_array3d)
+//
+// 📌📌📌   3 D  A R R A Y   📌📌📌
+//
+// 3D Array in PSRAM with Bounds-Check, printf() and reset()
+//
+// ps_array3d<int32_t> s_sbsample;
+// s_sbsample.alloc(2, 36, 32);
+//
+// int ch = 0; // example of the first dimension
+// int gr = 0; // example of the group index
+//
+// C- pointer to a 1D-Array [32]
+// int32_t (*sample)[32];
+//
+// // allocation using the new method get_raw_row_ptr and the appropriate reinterpret_cast
+// sample = reinterpret_cast<int32_t(*)[32]>(s_sbsample.get_raw_row_ptr(ch, 18 * gr));
+//
+// // use 'sample' now:
+// (*sample)[0] = 10;
+//
+// s_sbsample.reset();
+//
 
+// Hilfsfunktion zum Setzen des Namens
 template <typename T> inline void ps_array3d<T>::set_name(const char* new_name) {
     if (name) {
         free(name);
@@ -3187,9 +3388,13 @@ template <typename T> inline void ps_array3d<T>::set_name(const char* new_name) 
     }
 }
 
+// Konstruktor mit Namen
+
 template <typename T> inline ps_array3d<T>::ps_array3d(const char* name_str) {
     set_name(name_str);
 }
+
+// Destruktor
 
 template <typename T> inline ps_array3d<T>::~ps_array3d() {
     if (mem) {
@@ -3204,6 +3409,8 @@ template <typename T> inline ps_array3d<T>::~ps_array3d() {
     }
 }
 
+// Move-Konstruktor
+
 template <typename T> inline ps_array3d<T>::ps_array3d(ps_array3d&& other) noexcept {
     mem = std::move(other.mem);
     dim1 = other.dim1;
@@ -3215,6 +3422,8 @@ template <typename T> inline ps_array3d<T>::ps_array3d(ps_array3d&& other) noexc
     other.dim3 = 0;
     other.name = nullptr;
 }
+
+// Move-Assignment-Operator
 
 template <typename T> inline ps_array3d<T>& ps_array3d<T>::operator=(ps_array3d&& other) noexcept {
     if (this != &other) {
@@ -3234,6 +3443,8 @@ template <typename T> inline ps_array3d<T>& ps_array3d<T>::operator=(ps_array3d&
     }
     return *this;
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  A L L O C  📌📌📌
 
 template <typename T> inline void ps_array3d<T>::alloc(size_t d1, size_t d2, size_t d3, const char* alloc_name, bool usePSRAM) {
     reset();
@@ -3255,6 +3466,8 @@ template <typename T> inline void ps_array3d<T>::alloc(size_t d1, size_t d2, siz
         dim3 = 0;
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  C A L L O C  📌📌📌
 
 template <typename T> inline void ps_array3d<T>::calloc(size_t d1, size_t d2, size_t d3, const char* alloc_name, bool usePSRAM) {
     reset();
@@ -3279,6 +3492,8 @@ template <typename T> inline void ps_array3d<T>::calloc(size_t d1, size_t d2, si
         dim3 = 0;
     }
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  R E S E T   📌📌📌
 
 template <typename T> inline void ps_array3d<T>::reset() {
     mem.reset();
@@ -3287,6 +3502,8 @@ template <typename T> inline void ps_array3d<T>::reset() {
     dim3 = 0;
     // Name wird nicht freigegeben, bleibt bis zum Destruktor erhalten
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  O P E R A T O R []   📌📌📌
 
 template <typename T> inline ps_array3d<T>::Proxy::Proxy(T* p, size_t c, size_t d) : ptr(p), cols(c), depth(d) {}
 
@@ -3305,6 +3522,8 @@ template <typename T> inline typename ps_array3d<T>::Proxy ps_array3d<T>::operat
 template <typename T> inline const typename ps_array3d<T>::Proxy ps_array3d<T>::operator[](size_t d1) const {
     return Proxy(mem.get() + d1 * dim2 * dim3, dim2, dim3);
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  G E T   📌📌📌
 
 template <typename T> inline T* ps_array3d<T>::get() {
     return mem.get();
@@ -3313,6 +3532,8 @@ template <typename T> inline T* ps_array3d<T>::get() {
 template <typename T> inline const T* ps_array3d<T>::get() const {
     return mem.get();
 }
+// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// 📌📌📌  V A L I D / S I Z E   📌📌📌
 
 template <typename T> inline bool ps_array3d<T>::valid() const {
     return mem.get() != nullptr;
@@ -3330,4 +3551,9 @@ template <typename T> inline size_t ps_array3d<T>::get_dim3() const {
     return dim3;
 }
 
+#else
+// Only the standalone compilation of this file provides the explicit instantiation.
+#include "psram_unique_ptr.h"
+
+template class ps_ptr<char>;
 #endif

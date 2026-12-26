@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <limits>
 #include <span>
 #include <vector>
 #include <deque>
@@ -379,166 +380,61 @@ class ps_ptr {
     int32_t to_int32(int base = 10) const;
     int16_t to_int16(int base = 10) const;
     int8_t  to_int8(int base = 10) const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  T O F L O A T  📌📌📌
     float to_float() const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  B I G _ E N D I A N  📌📌📌
-    // Reads up to 8 bytes from a uint8_t array in big-endian order and stores the value as a hexadecimal string (e.g., "0x12345678").
-    // Example: uint8_t data[] = {0x12, 0x34, 0x56, 0x78}; → stores "0x12345678"
-    // If size > 8, only the first 8 bytes are processed. If size = 0 or data = nullptr, stores "0x0".
     template <typename U = T>
         requires std::is_same_v<U, char>
     void big_endian(const uint8_t* data, uint8_t size);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  L I T T L E _ E N D I A N  📌📌📌
-    // Reads up to 8 bytes from a uint8_t array in little-endian order and stores the value as a hexadecimal string (e.g., "0x12345678").
-    // Example: uint8_t data[] = {0x78, 0x56, 0x34, 0x12}; → stores "0x12345678"
-    // If size > 8, only the first 8 bytes are processed. If size = 0 or data = nullptr, stores "0x0".
     template <typename U = T>
         requires std::is_same_v<U, char>
     void little_endian(const uint8_t* data, uint8_t size);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E M O V E _ C H A R S   📌📌📌
-
-    // ps_ptr<char> txt;
-    // txt.copy_from("[00:12.45]", "time");
-    // txt.remove_chars("[]:.");   // → 001245
-
     void remove_chars(const char* chars);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E P L A C E   📌📌📌
-
-    // ps_ptr<char> path;
-    // path.assign("/user/temp/file.tmp");
-    // path.replace("temp", "music");
-    // result: "/user/music/file.tmp"
-
     bool replace(const char* from, const char* to);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  T R I M   📌📌📌
-
-    // ps_ptr<char> text3;
-    // text3.assign("  Hello, World!  ");
-    // text3.trim();  // → "Hello, World!"
-
     template <typename U = T>
         requires std::is_same_v<U, char>
     void trim();
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  T R U N C A T E _ A T   📌📌📌
-
-    // ps_ptr<char>t;
-    // t.assign("Hello, World");
-    // t.truncate_at(',');  --> "Hello"
-
-    // ps_ptr<char>t;
-    // t.assign("Hello, World");
-    // t.truncate_at('5');  --> "Hello"
-
     void truncate_at(char ch);
 
     void truncate_at(std::size_t pos);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E M O V E _ P R E F I X   📌📌📌
-    // ps_ptr<char> t;
-    // t.assign("../../2093120-b/RISMI/stream01/streamPlaylist.m3u8");
-    // t.remove_prefix("../../");  // Result: "2093120-b/RISMI/stream01/streamPlaylist.m3u8"
-
     void remove_prefix(const char* prefix);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E M O V E _ B E F O R E   📌📌📌
-    // t.assign("../../2093120-b/RISMI/stream01/streamPlaylist.m3u8");
-    // t.remove_before('/');  // removed until the first '/'
-    // Result: "../2093120-b/RISMI/stream01/streamPlaylist.m3u8"
-
     void remove_before(char ch, bool includeChar = true);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E M O V E _ B E F O R E   ( B Y   I N D E X )  📌📌📌
-    // t.assign("HelloWorld");
-    // t.remove_before(5);         // entfernt "Hello"
-    // t.remove_before(5, false);  // entfernt nur "Hell", das Zeichen an idx bleibt
-
     void remove_before(int idx, bool includeIdx = true);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  S H I F T _ L E F T   📌📌📌
-    // Show the contents of the buffer around n bytes to the left and fill the rest with zeros
-    // Consider UTF-16 data and the size of the allocated memory
-
     void shift_left(int n);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  C O N T A I N S  📌📌📌
-
-    // if (t.contains("xyz")) {
-    // "xyz" occurs in t
-    // }
-
     bool contains(const char* substr) const;
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  C O N T A I N S _ W I T H _ I C A S E    📌📌📌
     bool contains_with_icase(const char* substr) const;
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  C L E A R   📌📌📌
-
     void clear();
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  S I Z E   📌📌📌
-
     size_t size() const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  E M P T Y   📌📌📌
-
     bool empty() const noexcept;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  V A L I D   📌📌📌
-
     bool valid() const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  F I F O _ P U S H   📌📌📌
-
-    // ps_ptr<uint8_t> delay_line = {};
-    // delay_line.calloc(128);
-    // delay_line.fifo_reset();
-    // for(int i = 0; i < 128) delay_line.fifo_push(i);
-    // uint a = delay_line.fifo_pop();
-    // uint b = delay_line.fifo_pop();
-
     template <typename U> void fifo_push(const U& value);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  F I F O _ P O P   📌📌📌
     template <typename U = T> U fifo_pop();
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  F I F O  📌📌📌
-    // fifo_push() and fifo(pop) in one line
     template <typename U = T> U fifo(const T& value);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  F I F O _ R E S E T  📌📌📌
     void fifo_reset();
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E S E T   📌📌📌
-
     void reset();
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  H E X _ D U M P  📌📌📌
-    // ps_ptr<char>buff;
-    // buff.calloc(10);
-    // buff.assign("eng\n");
-    // buff.hex_dump(6);
-    //
-    // 0x65 0x6E 0x67 0x0A 0x00 0x00
-    // e    n    g    LF   NUL  NUL
-
     void hex_dump(uint16_t n = UINT16_MAX);
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  O P E R A T O R  📌📌📌 (within class)
-    // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-
-    // Copy-Assignment (only for char sensible)
     ps_ptr& operator=(const ps_ptr& other);
 
     ps_ptr<T>& operator=(const T* raw_ptr);
@@ -550,25 +446,20 @@ class ps_ptr {
     T* operator->() const;
     T& operator*() const;
 
-    // Safe operator[] with logging
     T& operator[](std::size_t index) noexcept;
 
     const T& operator[](std::size_t index) const noexcept;
 
-    // C++20: Spaceship-Operator — Automatically creates all comparison operators
     auto operator<=>(const ps_ptr& other) const noexcept;
 
-    // ps_ptr<char> a = "Hallo"; a += " Welt";
     template <typename U = T>
         requires std::is_same_v<U, char>
     ps_ptr<char>& operator+=(const char* rhs);
 
-    // ps_ptr<char> a = "Hallo", b = " Welt"; a += b;
     template <typename U = T>
         requires std::is_same_v<U, char>
     ps_ptr<char>& operator+=(const ps_ptr<char>& rhs);
 
-    // Iterator compatible accesses (make ps_ptr STL compatible)
     T*       begin() noexcept;
     const T* begin() const noexcept;
 
@@ -578,25 +469,15 @@ class ps_ptr {
     const T* cbegin() const noexcept;
     const T* cend() const noexcept;
 
-    // 🔹 Optional: pointer arithmetic (syntactic only)
     T*       operator+(std::size_t offset) noexcept;
     const T* operator+(std::size_t offset) const noexcept;
 
     void fill(const T& value);
 
-    // Access as std::span – secure view of the data
     std::span<T> span() noexcept;
 
     std::span<const T> span() const noexcept;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  F O R M A T  📌📌📌 (fmt lib within class)
-    // ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-
-    // {:<20}     align left 20 chars fill up with spaces
-    // {:>20}     align right
-    // {:^20}     center
-
     template <typename V> std::string to_string_any(const V& v);
 
     void format_append(std::string& out, const char* fmt);
@@ -622,10 +503,6 @@ class ps_ptr {
     inline void apply_width(std::string& s, const format_spec& fs, bool numeric = false);
 };
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// 📌📌📌  O P E R A T O R  📌📌📌 (witout class)
-// —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-
-// ps_ptr<char> a = "Hello "; ps_ptr<char> b = "World"; ps_ptr<char> c = a + b;  // results in new string
 template <typename T>
     requires std::is_same_v<T, char>
 ps_ptr<char> operator+(const ps_ptr<T>& lhs, const ps_ptr<T>& rhs);
@@ -914,29 +791,7 @@ inline void free_field(char*& field) {
 template <typename... Args> inline void free_fields(Args&... fields) {
     (free_field(fields), ...);
 }
-
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// 📌📌📌   2 D  A R R A Y   📌📌📌
-//
-// 2D Array in PSRAM with Bounds-Check, printf() and reset()
-//
-// ps_array2d<int32_t> s_samples; // standard constructor
-// s_samples.alloc(2, 1152);      // mem alloc for [2][1152]
-//
-// int ch = 0; // exanple: channel 0
-//
-// declaration of PCM1 as a pointer on the first element of the line (similar to samples [CH])
-// int32_t* pcm1;
-//
-// pcm1 = s_samples.get_raw_row_ptr(ch);
-//
-// use 'pcm1' now, as if it were an int32_t array of size 1152
-// pcm1[0] = 42;
-// pcm1[1151] = 99;
-//
-// s_samples.reset();
-//
-
 template <typename T> class ps_array2d {
   private:
     std::unique_ptr<T[], PsramDeleter> mem;
@@ -944,84 +799,42 @@ template <typename T> class ps_array2d {
     size_t                             cols = 0;
     char*                              name = nullptr; // Neues Mitglied für den Objektnamen
 
-    // Hilfsfunktion zum Setzen des Namens
     void set_name(const char* new_name);
 
   public:
     // Standardkonstruktor
     ps_array2d() = default;
 
-    // Konstruktor mit Namen
     explicit ps_array2d(const char* name_str);
 
-    // Destruktor
     ~ps_array2d();
 
-    // Move-Constructor
     ps_array2d(ps_array2d&& other) noexcept;
 
-    // Move-Assignment-Operator
     ps_array2d& operator=(ps_array2d&& other) noexcept;
 
     ps_array2d(const ps_array2d&) = delete;
     ps_array2d& operator=(const ps_array2d&) = delete;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  A L L O C  📌📌📌
     void alloc(size_t r, size_t c, const char* alloc_name = nullptr, bool usePSRAM = true);
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  C A L L O C  📌📌📌
     void calloc(size_t r, size_t c, const char* alloc_name = nullptr, bool usePSRAM = true);
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E S E T   📌📌📌
     void reset();
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  O P E R A T O R []   📌📌📌
     T* operator[](size_t row);
 
     const T* operator[](size_t row) const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  G E T   📌📌📌
     T* get();
 
     const T* get() const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  V A L I D / S I Z E   📌📌📌
     bool   valid() const;
     size_t get_rows() const;
     size_t get_cols() const;
 };
-
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// psram_unique_ptr.h (Auszug mit ps_array3d)
-//
-// 📌📌📌   3 D  A R R A Y   📌📌📌
-//
-// 3D Array in PSRAM with Bounds-Check, printf() and reset()
-//
-// ps_array3d<int32_t> s_sbsample;
-// s_sbsample.alloc(2, 36, 32);
-//
-// int ch = 0; // example of the first dimension
-// int gr = 0; // example of the group index
-//
-// C- pointer to a 1D-Array [32]
-// int32_t (*sample)[32];
-//
-// // allocation using the new method get_raw_row_ptr and the appropriate reinterpret_cast
-// sample = reinterpret_cast<int32_t(*)[32]>(s_sbsample.get_raw_row_ptr(ch, 18 * gr));
-//
-// // use 'sample' now:
-// (*sample)[0] = 10;
-//
-// s_sbsample.reset();
-//
-
 template <typename T> class ps_array3d {
   private:
     std::unique_ptr<T[], PsramDeleter> mem;
@@ -1030,42 +843,29 @@ template <typename T> class ps_array3d {
     size_t                             dim3 = 0;
     char*                              name = nullptr; // Neues Mitglied für den Objektnamen
 
-    // Hilfsfunktion zum Setzen des Namens
     void set_name(const char* new_name);
 
   public:
     // Standardkonstruktor
     ps_array3d() = default;
 
-    // Konstruktor mit Namen
     explicit ps_array3d(const char* name_str);
 
-    // Destruktor
     ~ps_array3d();
 
-    // Move-Konstruktor
     ps_array3d(ps_array3d&& other) noexcept;
 
-    // Move-Assignment-Operator
     ps_array3d& operator=(ps_array3d&& other) noexcept;
 
     ps_array3d(const ps_array3d&) = delete;
     ps_array3d& operator=(const ps_array3d&) = delete;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  A L L O C  📌📌📌
     void alloc(size_t d1, size_t d2, size_t d3, const char* alloc_name = nullptr, bool usePSRAM = true);
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  C A L L O C  📌📌📌
     void calloc(size_t d1, size_t d2, size_t d3, const char* alloc_name = nullptr, bool usePSRAM = true);
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  R E S E T   📌📌📌
     void reset();
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  O P E R A T O R []   📌📌📌
     class Proxy {
         T*     ptr;
         size_t cols, depth;
@@ -1079,15 +879,11 @@ template <typename T> class ps_array3d {
     Proxy operator[](size_t d1);
 
     const Proxy operator[](size_t d1) const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  G E T   📌📌📌
     T* get();
 
     const T* get() const;
-
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-    // 📌📌📌  V A L I D / S I Z E   📌📌📌
     bool   valid() const;
     size_t get_dim1() const;
     size_t get_dim2() const;
@@ -1096,5 +892,8 @@ template <typename T> class ps_array3d {
 
 // Keep template definitions visible for arbitrary element types.
 #include "psram_unique_ptr.cpp"
+
+// Instantiate ps_ptr<char> once in psram_unique_ptr.cpp.
+extern template class ps_ptr<char>;
 
 #endif
