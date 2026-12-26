@@ -113,6 +113,7 @@ esp_err_t Audio::I2Sstart() {
     zeroI2Sbuff();
     esp_err_t err = ESP_FAIL;
     if (!m_f_i2s_channel_enabled) {
+        m_dmaSentAtEnable = m_dmaSentDesc.load(std::memory_order_relaxed);
         err = i2s_channel_enable(m_i2s_tx_handle);
         if (err == ESP_OK) m_f_i2s_channel_enabled = true;
         m_dmaWritePending = false;
