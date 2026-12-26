@@ -3467,17 +3467,14 @@ void Audio::playChunk() {
         //--------------------------------------------------------------------------------------------------------
 
         size_t bytesConsumed = 0, wordsConsumed = 0;
-        if (continueI2S) {
-            size_t validBytes = readWords * sizeof(int32_t);
-            m_plCh.err = i2s_channel_write(m_i2s_tx_handle, m_i2sWorkBuff.get(), validBytes, &bytesConsumed, 10);
-            if (bytesConsumed > 0) {
-                m_dmaSentAtLastWrite = m_dmaSentDesc.load(std::memory_order_relaxed);
-                m_dmaWritePending = true;
-            }
-            wordsConsumed = bytesConsumed / sizeof(int32_t); // `bytesConsumed` is a multiple of 4, given that there are 4 bytes per sample
-        } else {
-            wordsConsumed = readWords;
+        size_t validBytes = readWords * sizeof(int32_t);
+        if (!continueI2S) memset(m_i2sWorkBuff.get(), 0, validBytes); // the application has the samples, silence paces the decoder
+        m_plCh.err = i2s_channel_write(m_i2s_tx_handle, m_i2sWorkBuff.get(), validBytes, &bytesConsumed, 10);
+        if (bytesConsumed > 0) {
+            m_dmaSentAtLastWrite = m_dmaSentDesc.load(std::memory_order_relaxed);
+            m_dmaWritePending = true;
         }
+        wordsConsumed = continueI2S ? bytesConsumed / sizeof(int32_t) : readWords; // `bytesConsumed` is a multiple of 4, given that there are 4 bytes per sample
 
         if (wordsConsumed == 0) {
             AUDIO_LOG_DEBUG("i2s write err={:X} consumed={}", m_plCh.err, bytesConsumed);
