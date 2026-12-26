@@ -788,7 +788,7 @@ class ps_ptr {
     void swap_with_pointer(T*& raw_ptr) noexcept {
         T* temp = get();
         mem.release();                                   // Gib Besitz auf, ohne zu löschen
-        mem = std::unique_ptr<T, PsramDeleter>(raw_ptr); // Übernehme neuen Zeiger
+        mem = std::unique_ptr<T[], PsramDeleter>(raw_ptr); // Übernehme neuen Zeiger
         raw_ptr = temp;
     }
     // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -3773,4 +3773,7 @@ template <typename T> class ps_array3d {
     size_t get_dim2() const { return dim2; }
     size_t get_dim3() const { return dim3; }
 };
+
+// The members of ps_ptr<char> are compiled once, in psram_unique_ptr.cpp, instead of in every file that uses them
+extern template class ps_ptr<char>;
 #endif
