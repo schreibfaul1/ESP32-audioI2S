@@ -3428,6 +3428,8 @@ void Audio::playChunk() {
     }
     // ----------------------------------------------------------------------------------------------
 
+    if (m_dmaSentDesc.load(std::memory_order_relaxed) == m_dmaSentAtEnable) return; // no free buffer until the first one has been sent
+
     bool continueI2S = true;
     m_plCh.err = ESP_OK;
 
@@ -6599,6 +6601,7 @@ void Audio::reconfigI2S() {
         m_i2s_std_cfg.clk_cfg.sample_rate_hz = m_i2s_items.sampleRate;
     }
     i2s_channel_reconfig_std_clock(m_i2s_tx_handle, &m_i2s_std_cfg.clk_cfg);
+    m_dmaSentAtEnable = m_dmaSentDesc.load(std::memory_order_relaxed);
     i2s_channel_enable(m_i2s_tx_handle);
     m_dmaWritePending = false;
 }

@@ -412,6 +412,7 @@ class Audio {
     static bool i2s_tx_sent_callback(i2s_chan_handle_t handle, i2s_event_data_t* event, void* user_ctx);
     std::atomic<uint32_t> m_dmaSentDesc{0};
     uint32_t              m_dmaSentAtLastWrite = 0;
+    uint32_t              m_dmaSentAtEnable = 0;
     bool                  m_dmaWritePending = false;
 
 #if HAS_ARDUINO_FS == 1
