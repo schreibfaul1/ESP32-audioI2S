@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../psram_unique_ptr.hpp"
+#include "psram_unique_ptr.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 

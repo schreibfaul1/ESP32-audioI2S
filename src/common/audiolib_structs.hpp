@@ -1,5 +1,5 @@
 #pragma once
-#include "../psram_unique_ptr.hpp"
+#include "psram_unique_ptr.h"
 
 // this file contains definitions of various structs used in Audio lib
 

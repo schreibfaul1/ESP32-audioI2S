@@ -24,7 +24,7 @@
 
 #pragma once
 
-#include "../../psram_unique_ptr.hpp"
+#include "../../common/psram_unique_ptr.h"
 #include "aac_defines.h"
 #include "aac_settings.h"
 #include "aac_structs.h"

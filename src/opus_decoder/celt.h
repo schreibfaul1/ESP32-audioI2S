@@ -34,7 +34,7 @@
 
 #pragma once
 
-#include "../psram_unique_ptr.hpp"
+#include "../common/psram_unique_ptr.h"
 #include "celt_structs.h"
 #include "celt_tables.h"
 #include "range_decoder.h"

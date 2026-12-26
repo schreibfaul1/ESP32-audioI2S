@@ -3,7 +3,7 @@
  */
 
 #include "buffers.hpp"
-#include "../psram_unique_ptr.hpp"
+#include "psram_unique_ptr.h"
 #include "esp_idf_version.h" // get IDF e.g. ESP_IDF_VERSION_MAJOR
 #include "sdkconfig.h"       // get TARGET, e.g. CONFIG_IDF_TARGET_ESP32S31
 
@@ -111,7 +111,7 @@ class BT_Source {
 
 #else // dummy
 
-    #include "../psram_unique_ptr.hpp"
+    #include "psram_unique_ptr.h"
 
 using bt_info_callback_t = bool (*)(void*, uint16_t, ps_ptr<char>&&);
 

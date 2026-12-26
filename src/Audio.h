@@ -4,7 +4,7 @@
  */
 
 #pragma once
-
+#include "common/psram_unique_ptr.h"
 #include "common/audiolib_structs.hpp"
 #include "common/bluetooth.h"
 #include "common/buffers.hpp"
@@ -17,7 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "psram_unique_ptr.hpp"
+
 #include <atomic>
 #include <cmath>
 #include <driver/i2s_std.h>
