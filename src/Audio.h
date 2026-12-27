@@ -300,6 +300,7 @@ class Audio {
     //+++ H E L P   F U N C T I O N S +++
     bool                   readMetadata(uint32_t b, uint16_t* readedBytes, bool first = false);
     int32_t                getChunkSize(uint16_t* readedBytes, bool first = false);
+    bool                   inflateGzipBody(ps_ptr<char>& rb, size_t& rbLen, size_t& rbPos, size_t plSize, uint32_t& ctl, ps_ptr<char>& out, size_t& outLen);
     bool                   readID3V1Tag();
     int32_t                newInBuffStart(int32_t resumeFilePos);
     bool                   streamDetection(uint32_t bytesAvail, bool serverClosed = false);
@@ -542,6 +543,7 @@ class Audio {
     bool     m_f_first_fft_call = false;        // InitSequence for calculateSpectrum
     bool     m_f_ID3v1TagFound = false;         // ID3v1 tag found
     bool     m_f_chunked = false;               // Station provides chunked transfer
+    bool     m_f_contentGzip = false;           // Content-Encoding: gzip, sent although the request says identity; a playlist is inflated
     bool     m_f_firstmetabyte = false;         // True if first metabyte (counter)
     bool     m_f_playing = false;               // valid mp3 stream recognized
     bool     m_f_tts = false;                   // text to speech
