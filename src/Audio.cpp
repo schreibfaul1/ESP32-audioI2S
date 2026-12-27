@@ -4,8 +4,8 @@
 
     Created on: 28.10.2018                                                                                                  */
 char audioI2SVers[] = "\
-    Version 4.0.1u                                                                                                                         ";
-/*  Updated on: Dec 23, 2026
+    Version 4.0.1v                                                                                                                         ";
+/*  Updated on: Dec 27, 2026
 
     Author: Wolle (schreibfaul1)
     Audio library for ESP32, ESP32-S3 or ESP32-P4
@@ -1536,7 +1536,7 @@ int Audio::read_WAV_Header(uint8_t* data, size_t len) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 int Audio::read_FLAC_Header(uint8_t* data, size_t len) {
 
-    if (m_rflh.retvalue && m_controlCounter != 0) {
+    if (m_controlCounter != FLAC_BEGIN && m_rflh.retvalue) {
         if (m_rflh.retvalue > len) { // if returnvalue > bufferfillsize
             if (len > InBuff.getMaxBlockSize()) len = InBuff.getMaxBlockSize();
             m_rflh.retvalue -= len; // and wait for more bufferdata
@@ -2380,7 +2380,7 @@ int Audio::read_M4A_Header(uint8_t* data, size_t len) {
            |
          mdat contains the audio data                                                      */
 
-    if (m_m4aHdr.retvalue && m_controlCounter != M4A_BEGIN) { // at M4A_BEGIN it is left over from an earlier file, or not set yet
+    if (m_controlCounter != M4A_BEGIN && m_m4aHdr.retvalue) { // Ignore pending skips from the previous file.
         if (m_m4aHdr.retvalue > UINT16_MAX) {
             int res = audioFileSeek(m_m4aHdr.headerSize);
             if (res >= 0) {
@@ -3437,7 +3437,7 @@ void Audio::playChunk() {
     constexpr uint32_t maxWaterMark = 90;
     while (SamplesBuff.bufferFilled()) {
         i2s_tuning_info_t info{};
-        const esp_err_t err = i2s_channel_tune_rate(m_i2s_tx_handle, nullptr, &info);
+        const esp_err_t   err = i2s_channel_tune_rate(m_i2s_tx_handle, nullptr, &info);
         if (err != ESP_OK) {
             AUDIO_LOG_ERROR("Cannot read I2S DMA water mark: {:X}", err);
             break;

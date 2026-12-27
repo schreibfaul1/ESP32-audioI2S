@@ -599,7 +599,7 @@ class Audio {
     audiolib::ID3Hdr_t     m_ID3Hdr;
     audiolib::pwsHLS_t     m_pwsHLS;
     audiolib::pplM3u8_t    m_pplM3U8;
-    audiolib::m4aHdr_t     m_m4aHdr;
+    audiolib::m4aHdr_t     m_m4aHdr{};
     audiolib::plCh_t       m_plCh;
     audiolib::caSa_t       m_caSa;
     audiolib::lVar_t       m_lVar;
