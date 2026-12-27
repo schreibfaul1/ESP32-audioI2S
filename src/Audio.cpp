@@ -2380,7 +2380,7 @@ int Audio::read_M4A_Header(uint8_t* data, size_t len) {
            |
          mdat contains the audio data                                                      */
 
-    if (m_m4aHdr.retvalue) {
+    if (m_m4aHdr.retvalue && m_controlCounter != M4A_BEGIN) { // at M4A_BEGIN it is left over from an earlier file, or not set yet
         if (m_m4aHdr.retvalue > UINT16_MAX) {
             int res = audioFileSeek(m_m4aHdr.headerSize);
             if (res >= 0) {
