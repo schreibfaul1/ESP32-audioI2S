@@ -16,6 +16,15 @@ char audioI2SVers[] = "\
 *****************************************************************************************************************************************************/
 
 #include "Audio.h"
+#if __has_include("rom/miniz.h")
+    #include "rom/miniz.h" // tinfl in the chip's ROM (ESP-IDF 5)
+    #define AUDIO_HAS_TINFL 1
+#elif __has_include("miniz.h")
+    #include "miniz.h" // the same in esp_rom (ESP-IDF 6)
+    #define AUDIO_HAS_TINFL 1
+#else
+    #define AUDIO_HAS_TINFL 0
+#endif
 #include "aac_decoder/aac_decoder.h"
 #include "common/base64.hpp"
 #include "flac_decoder/flac_decoder.h"
@@ -184,6 +193,7 @@ void Audio::setDefaults() {
 
     m_f_timeout = false;
     m_f_chunked = false; // Assume not chunked
+    m_f_contentGzip = false;
     m_f_firstmetabyte = false;
     m_f_playing = false;
     m_f_tts = false;
@@ -820,6 +830,7 @@ bool Audio::httpPrint(const char* host) {
     m_dataMode = HTTP_RESPONSE_HEADER; // Handle header
     m_streamType = ST_WEBSTREAM;
     m_f_chunked = false;
+    m_f_contentGzip = false;
     AUDIO_LOG_DEBUG("playlistFormat {}, dataMode {}, streamType: {}", plsFmtStr[m_playlistFormat], dataModeStr[m_dataMode], streamTypeStr[m_streamType]);
     return true;
 }
@@ -3607,6 +3618,102 @@ void Audio::loop() {
     }
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Reads the rest of a gzip playlist body (the bytes read ahead are in rb), inflates it into out. Chunked bodies and bodies of
+// unknown length are read to their end; the gzip member is: 10 byte header (+ optional fields), deflate data, CRC32, ISIZE.
+bool Audio::inflateGzipBody(ps_ptr<char>& rb, size_t& rbLen, size_t& rbPos, size_t plSize, uint32_t& ctl, ps_ptr<char>& out, size_t& outLen) {
+#if AUDIO_HAS_TINFL
+    const size_t    gzCap = 192 * 1024;       // compressed
+    const size_t    outCap = 1024 * 1024;     // inflated
+    ps_ptr<uint8_t> gz;
+    size_t          have = 0;
+    int32_t         chunkLen = 0;
+    uint16_t        readedBytes = 0;
+    const bool      f_toEnd = !m_f_chunked && !m_audioFileSize; // no length: read while data keeps arriving
+    uint32_t        t = millis();
+
+    gz.alloc(gzCap, "plGzip");
+    if (!gz.valid()) return false;
+    if (m_f_chunked && plSize == 0) return false;
+    while (true) {
+        while (rbPos < rbLen) { // bytes already read
+            if (have == gzCap) return false;
+            gz[have++] = static_cast<uint8_t>(rb[rbPos++]);
+            ctl++;
+            t = millis();
+        }
+        if (!f_toEnd && ctl >= plSize) {
+            if (m_f_chunked) {
+                chunkLen = getChunkSize(&readedBytes); // the next chunk's size, 0 = the end
+                while (chunkLen < 0) {
+                    if (millis() - t > 3000) return false;
+                    vTaskDelay(2 / portTICK_PERIOD_MS);
+                    chunkLen = getChunkSize(&readedBytes);
+                }
+                if (chunkLen > 0) {
+                    plSize += chunkLen;
+                    continue;
+                }
+            }
+            break;
+        }
+        size_t want = 4096;
+        if (!f_toEnd && plSize - ctl < want) want = plSize - ctl;
+        int32_t n = audioFileRead(reinterpret_cast<uint8_t*>(rb.get()), want);
+        if (n > 0) {
+            rbLen = n;
+            rbPos = 0;
+            t = millis();
+            continue;
+        }
+        if (millis() - t > (f_toEnd ? 400 : 3000)) {
+            if (f_toEnd && have) break; // the end of a body of unknown length
+            return false;
+        }
+        vTaskDelay(2 / portTICK_PERIOD_MS);
+    }
+    // the gzip member
+    if (have < 18 || gz[0] != 0x1f || gz[1] != 0x8b || gz[2] != 8) return false;
+    uint8_t  flg = gz[3];
+    size_t   pos = 10;
+    if (flg & 4) { // FEXTRA
+        if (pos + 2 > have) return false;
+        pos += 2 + (gz[pos] | gz[pos + 1] << 8);
+    }
+    if (flg & 8) { // FNAME
+        while (pos < have && gz[pos]) pos++;
+        pos++;
+    }
+    if (flg & 16) { // FCOMMENT
+        while (pos < have && gz[pos]) pos++;
+        pos++;
+    }
+    if (flg & 2) pos += 2; // FHCRC
+    if (pos + 8 > have) return false;
+    uint32_t isize = gz[have - 4] | gz[have - 3] << 8 | gz[have - 2] << 16 | static_cast<uint32_t>(gz[have - 1]) << 24; // inflated size
+    // zip bomb guard: ISIZE comes from the server. The output never exceeds outCap (the inflate stops at the buffer end, and fails),
+    // the input never exceeds gzCap, and a ratio beyond 100:1 is not a playlist (real ones: about 10:1).
+    if (isize == 0 || isize > outCap || isize / 100 > have) {
+        AUDIO_LOG_WARN("gzip playlist of {} bytes inflates to {}: refused", have, isize);
+        return false;
+    }
+    out.alloc(isize + 1, "plInflated");
+    if (!out.valid()) return false;
+    size_t n = tinfl_decompress_mem_to_mem(out.get(), isize, gz.get() + pos, have - pos - 8, 0); // raw deflate, no zlib header
+    if (n != isize) {
+        AUDIO_LOG_WARN("gzip playlist: inflate failed");
+        return false;
+    }
+    out[isize] = '\0';
+    outLen = isize;
+    info(*this, Audio::evt_info, "gzip playlist: {} bytes inflated to {}", have, isize);
+    return true;
+#else
+    (void)rb; (void)rbLen; (void)rbPos; (void)plSize; (void)ctl; (void)out; (void)outLen;
+    AUDIO_LOG_WARN("gzip playlist, but this build has no inflate");
+    return false;
+#endif
+}
+
 bool Audio::readPlayListData() {
 
     int32_t      chunkLen = 0;
@@ -3623,9 +3730,14 @@ bool Audio::readPlayListData() {
     int32_t      lastSeg[4] = {-1, -1, -1, -1}; // index in m_playlistContent of the latest #EXTINF lines, newest last
     bool         f_lastPlayedFound = false;
     const size_t rbSize = 4096;
+    ps_ptr<char> inflated;      // a gzip playlist: the inflated text, read line by line from memory
+    size_t       infLen = 0;    // bytes in inflated (0 = the playlist is read from the connection)
+    size_t       infPos = 0;    // next byte of inflated
+    const bool   f_gz = m_f_contentGzip; // the response said Content-Encoding: gzip
 
     // next byte of the playlist, -1 if none arrives in time. Never reads beyond the content length or the current chunk.
     auto nextByte = [&]() -> int {
+        if (infLen) return infPos < infLen ? static_cast<uint8_t>(inflated[infPos++]) : -1;
         while (rbPos == rbLen) {
             size_t want = rbSize;
             if (plSize && plSize - ctl < want) want = plSize - ctl;
@@ -3688,6 +3800,21 @@ bool Audio::readPlayListData() {
     rb.alloc(rbSize, "plReadBuff");
     // delete all memory in m_playlistContent
     m_playlistContent.clear();
+
+    // Some servers send gzip although the request says identity (HLS playlists of ARD, WDR, RTP ...). It is not asked for: the
+    // Content-Encoding header of the response decides. The whole body is read, inflated with the chip's ROM inflate, and the
+    // lines are then read from the inflated text.
+    {
+        if (f_gz) {
+            if (!inflateGzipBody(rb, rbLen, rbPos, plSize, ctl, inflated, infLen)) {
+                AUDIO_LOG_WARN("gzip playlist could not be read");
+                goto exit;
+            }
+            plSize = infLen; // the inflated text is the playlist now
+            ctl = 0;
+            infPos = 0;
+        }
+    }
 
     t = millis();
     while (true) { // outer while
@@ -3798,7 +3925,7 @@ bool Audio::readPlayListData() {
         // 2. no contentLength, but Transfer-Encoding:chunked -> compute chunksize and read until chunksize is reached
         // 3. no chunksize and no contentlengt, but Connection: close -> read all available chars
         if (ctl == plSize) {
-            if (m_f_chunked) {
+            if (m_f_chunked && !f_gz) {
                 chunkLen = getChunkSize(&readedBytes); // expected: "\r\n\0\r\n\r\n" if ready
                 while (chunkLen < 0) {                 // the next chunk size has not arrived yet, an incomplete playlist must not be used
                     if (detectTimeout(t, "chunk size")) goto exit;
@@ -5127,9 +5254,8 @@ Audio::HeaderResult Audio::parseHeaderLine(ps_ptr<char> name, ps_ptr<char> value
 
     else if (name.equals_icase("content-encoding")) {
         info(*this, Audio::evt_info, "{}:{}", name, value);
-        if (value.contains("gzip")) {
-            AUDIO_LOG_ERROR("can't extract gzip");
-            return HeaderResult::Error;
+        if (value.contains("gzip")) { // sent although the request says identity; a playlist is inflated, audio is refused (lastToDo)
+            m_f_contentGzip = true;
         }
     }
 
@@ -5219,6 +5345,7 @@ bool Audio::parseHttpResponseHeader() { // this is the response to a GET / reque
 
     if (m_dataMode != HTTP_RESPONSE_HEADER) return false;
     m_metaint = 0; // no metaint yet
+    m_f_contentGzip = false; // set again by a Content-Encoding header
 
     m_phreh.reset();
     bool         ct_seen = false;
@@ -5294,6 +5421,11 @@ lastToDo:
     if (m_f_tts) m_streamType = ST_WEBSTREAM; // this is from AI or GoogleTTS(AI response)
 
     if (ct_seen && m_playlistFormat == FORMAT_M3U8 && !m_m3u8_host.valid()) { m_m3u8_host = m_currentHost; }
+
+    if (m_f_contentGzip && m_playlistFormat == FORMAT_NONE) { // only playlists are inflated
+        AUDIO_LOG_ERROR("can't extract gzip");
+        goto exit;
+    }
 
     if (m_codec != CODEC_NONE) {
         m_dataMode = AUDIO_DATA; // Expecting data now
