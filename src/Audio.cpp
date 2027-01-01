@@ -6405,7 +6405,7 @@ bool Audio::setAudioFilePosition(uint32_t pos) {
 
     if (pos < m_audioDataStart) {
         AUDIO_LOG_WARN("set audiodatastart at {}", m_audioDataStart);
-        m_resumeFilePos = m_audioDataStart;
+        pos = m_audioDataStart;
     }
     m_resumeFilePos = pos;
 
