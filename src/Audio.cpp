@@ -68,6 +68,41 @@ bool IRAM_ATTR Audio::i2s_tx_sent_callback(i2s_chan_handle_t handle, i2s_event_d
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 // 📌📌📌  A U D I O   📌📌📌
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+ps_ptr<char> Audio::log_begin(const char* path, int line, const char* func, const char* color) {
+    ps_ptr<char> logStr = path;
+    while (logStr.contains("/")) { logStr.remove_before('/', false); }
+    logStr.appendf(":{} {}] ", line, func ? func : "");
+    logStr.insert("[", 0);
+    logStr.append(color);
+    return logStr;
+}
+
+void Audio::log_end(uint8_t level, ps_ptr<char>& logStr) {
+    logStr.append(ANSI_ESC_RESET);
+
+    msg_t msg;
+    msg.msg = logStr.get();
+    const char* tag[7] = {"", "LOGE", "LOGW", "LOGI", "LOGD", "LOGV", ""};
+    msg.s = tag[level];
+    msg.e = Audio::evt_log;
+
+    if (audio_info_callback)
+        audio_info_callback(msg);
+    else {
+        if (level == 1)
+            printf(ANSI_ESC_RED "%s\n" ANSI_ESC_RESET, logStr.c_get());
+        else if (level == 2)
+            printf(ANSI_ESC_YELLOW "%s\n" ANSI_ESC_RESET, logStr.c_get());
+        else if (level == 3)
+            printf(ANSI_ESC_GREEN "%s\n" ANSI_ESC_RESET, logStr.c_get());
+        else if (level == 4)
+            printf(ANSI_ESC_CYAN "%s\n" ANSI_ESC_RESET, logStr.c_get());
+        else
+            printf(ANSI_ESC_WHITE "%s\n" ANSI_ESC_RESET, logStr.c_get());
+    }
+    logStr.reset();
+}
+
 Audio::Audio(uint8_t i2sPort) : bt_source(this, &Audio::bt_info_callback) {
 
     m_f_I2S_init = false;
